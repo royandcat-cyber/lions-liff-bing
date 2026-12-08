@@ -3,7 +3,7 @@
  */
 window.LIONS_BINGO_CONFIG = {
   // LINE Developers Console 取得的 LIFF ID（例如：200xxxxxxx-xxxxxxxx）
-  LIFF_ID: "YOUR_LIFF_ID",
+  LIFF_ID: "2013000376-307OKKxz",
 
   // Supabase 專案公開網址與 Anon Public Key
   SUPABASE_URL: "https://srewaplmqapyakbxqcvd.supabase.co",
