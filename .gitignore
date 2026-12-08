@@ -1,0 +1,23 @@
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# Supabase local temp & cache
+supabase/.temp/
+supabase/.branches/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/
+
+# Node / Build artifacts (if any)
+node_modules/
+dist/

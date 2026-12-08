@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>獅子會年會｜16:9 投影大螢幕</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <div class="screen-shell">
+    <!-- 頂部統計與局次 -->
+    <header class="panel screen-header">
+      <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        <h1 id="screen-title" class="gold-title" style="margin:0; font-size:clamp(1.4rem, 2.6vw, 2.2rem);">獅子會年會榮耀賓果</h1>
+        <span id="screen-round-badge" class="badge">第 1 輪｜目標 1 條線</span>
+        <span id="screen-mock-badge" class="badge badge-mock hidden">🧪 單機模擬即時同步</span>
+      </div>
+      <div class="screen-stats">
+        <div class="stat-pill">
+          <div id="stat-players" class="stat-val">0</div>
+          <div class="stat-lbl">參與人數</div>
+        </div>
+        <div class="stat-pill">
+          <div id="stat-listening" class="stat-val">0</div>
+          <div class="stat-lbl">聽牌人數</div>
+        </div>
+        <div class="stat-pill">
+          <div id="stat-drawn" class="stat-val">0/50</div>
+          <div class="stat-lbl">已開球數</div>
+        </div>
+        <button id="open-winners-btn" type="button" class="stat-pill" style="cursor:pointer;">
+          <div id="stat-winners" class="stat-val">0</div>
+          <div class="stat-lbl">🏆 得獎名單</div>
+        </button>
+      </div>
+    </header>
+
+    <!-- 中段：左側開獎金球＋QR、右側 1-50 號盤 -->
+    <main class="screen-main">
+      <aside class="panel ball-stage">
+        <div style="width:100%;">
+          <div style="font-size:1rem; font-weight:800; color:var(--gold-300); margin-bottom:12px;">最新開獎金球</div>
+          <div id="gold-ball" class="gold-ball" style="margin:0 auto;">?</div>
+          <div id="ball-sub-status" style="margin-top:10px; font-size:0.95rem; color:var(--text-muted);">等待主持人開球</div>
+        </div>
+
+        <div id="qr-container" class="qr-card">
+          <div style="font-weight:900; font-size:0.95rem;">掃碼領取賓果卡</div>
+          <div id="qr-svg-slot"></div>
+          <div style="font-size:0.78rem; color:#334155;">請使用 LINE 掃描加入</div>
+        </div>
+      </aside>
+
+      <section class="panel" style="display:flex; flex-direction:column; justify-content:center;">
+        <div id="board-50" class="board-50" aria-label="1至50號開獎號碼盤"></div>
+      </section>
+    </main>
+
+    <!-- 底部 5 組贊助商榮耀跑馬燈 -->
+    <footer class="marquee-bar" aria-label="贊助商跑馬燈">
+      <div id="marquee-track" class="marquee-track"></div>
+    </footer>
+  </div>
+
+  <!-- 自動彈出金色得獎卡（同球多人中獎並列） -->
+  <div id="winner-overlay" class="winner-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="winner-overlay-title">
+    <div class="winner-overlay-box">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <h2 id="winner-overlay-title" class="gold-title" style="margin:0; font-size:clamp(1.6rem, 3vw, 2.6rem);">🎉 賓果連線得獎榮耀榜 🎉</h2>
+        <button id="close-winner-overlay" type="button" class="btn btn-navy">關閉彈窗 (ESC)</button>
+      </div>
+      <p id="winner-overlay-sub" style="margin:8px 0 0; color:var(--gold-300); font-weight:700;"></p>
+      <div id="winner-cards-grid" class="winner-cards-grid"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script type="module" src="js/screen-app.js"></script>
+</body>
+</html>

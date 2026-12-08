@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>獅子會年會｜數位桌次賓果</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <main class="mobile-shell">
+    <!-- 單機測試工具條（僅 ?mock=1 顯示） -->
+    <section id="mock-bar" class="panel hidden" style="padding: 10px 12px; border-color: #38bdf8;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <span class="badge badge-mock">🧪 單機模擬模式 (?mock=1)</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <select id="mock-role-select" class="select" style="min-height:34px; width:auto; padding:4px 8px; font-size:0.82rem;" aria-label="模擬角色切換">
+            <option value="PLAYER">L4 賓客</option>
+            <option value="STAFF">L3 核銷員</option>
+            <option value="HOST">L2 控場</option>
+            <option value="SUPER_ADMIN">L1 總控</option>
+          </select>
+          <a href="screen.html?mock=1" target="_blank" class="btn btn-navy btn-sm">開大螢幕</a>
+          <a href="admin.html?mock=1" target="_blank" class="btn btn-navy btn-sm">開後台</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 頂部抬頭與個人資訊 -->
+    <header class="panel profile-bar">
+      <div class="profile-id">
+        <div id="avatar-slot" class="avatar-circle">獅</div>
+        <div style="min-width:0;">
+          <div id="user-name" style="font-weight:900; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">載入中...</div>
+          <div id="round-meta" style="font-size:0.82rem; color:var(--text-muted);">連線準備中</div>
+        </div>
+      </div>
+      <span id="role-badge" class="badge">L4 賓客</span>
+    </header>
+
+    <!-- 非 LINE 開啟引導卡片 -->
+    <section id="line-guide-card" class="panel hidden" style="text-align:center;">
+      <h2 class="gold-title" style="margin:0 0 8px;">請於 LINE 中開啟活動</h2>
+      <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.95rem;">
+        為確保每位獅友的賓果卡與領獎資格唯一綁定，請點擊下方按鈕於 LINE App 開啟本頁。
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <a id="open-in-line-btn" href="#" class="btn btn-gold">在 LINE 中開啟活動</a>
+        <button id="line-web-login-btn" type="button" class="btn btn-navy">使用 LINE 帳號登入瀏覽器</button>
+      </div>
+    </section>
+
+    <!-- 工作人員禁止領卡提醒 -->
+    <section id="staff-blocked-card" class="panel hidden" style="text-align:center; border-color:rgba(239,68,68,0.6);">
+      <h2 style="margin:0 0 8px; color:#fecaca;">本輪禁止工作人員領卡</h2>
+      <p style="margin:0; color:var(--text-muted);">
+        總控已開啟「禁止工作人員領卡」公平機制，L1–L3 工作人員本輪無法參與抽獎領卡。
+      </p>
+    </section>
+
+    <!-- 領卡報到表單 -->
+    <section id="claim-section" class="panel hidden">
+      <h1 class="gold-title" style="margin:0 0 6px; font-size:1.4rem;">領取專屬賓果卡</h1>
+      <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.9rem;">
+        請填寫您的分會、姓名與桌號（每人每局限領一張，重整不會洗牌）。
+      </p>
+      <form id="claim-form">
+        <div class="field">
+          <label for="input-club">分會名稱</label>
+          <input id="input-club" class="input" type="text" required maxlength="40" placeholder="例如：台北第一獅子會" />
+        </div>
+        <div class="field">
+          <label for="input-name">獅友姓名</label>
+          <input id="input-name" class="input" type="text" required maxlength="40" placeholder="請輸入您的姓名" />
+        </div>
+        <div class="field">
+          <label for="input-table">桌號</label>
+          <input id="input-table" class="input" type="text" required maxlength="20" placeholder="例如：VIP-1 或 8" />
+        </div>
+        <button id="claim-submit-btn" type="submit" class="btn btn-gold" style="width:100%;">立即領取 5×5 賓果卡</button>
+      </form>
+    </section>
+
+    <!-- 賓果卡主畫面 -->
+    <section id="card-section" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <!-- 聽牌與中獎狀態提示 -->
+      <div id="listening-banner" class="listening-banner hidden">
+        🔥 聽牌中！只差 1 格即完成連線！
+      </div>
+
+      <div id="winner-banner" class="winner-card-banner hidden">
+        <div style="font-size:1.25rem; font-weight:900;">🏆 恭喜您賓果連線成功！</div>
+        <div style="font-size:0.92rem; margin-top:2px;">請至頒獎核銷台出示以下領獎核銷碼：</div>
+        <div id="claim-code-text" class="claim-code-box">LION-000000</div>
+        <div id="claim-status-text" style="margin-top:8px; font-weight:800; font-size:0.92rem;"></div>
+      </div>
+
+      <!-- 最新開球與操作列 -->
+      <div class="panel" style="padding:14px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+          <div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">最新開獎球號</div>
+            <div style="display:flex; align-items:baseline; gap:10px;">
+              <span id="latest-ball" style="font-size:2.1rem; font-weight:900; color:var(--gold-300);">--</span>
+              <span id="card-owner-tag" style="font-size:0.86rem; color:var(--text-muted);"></span>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div id="lines-progress" class="badge">目前連線：0 / 1</div>
+            <div style="margin-top:6px;">
+              <button id="toggle-light-mode" type="button" class="btn btn-navy btn-sm">模式：自動亮燈</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5x5 賓果盤 -->
+        <div id="bingo-grid" class="bingo-grid" aria-label="5乘5賓果卡"></div>
+
+        <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; color:var(--text-muted);">
+          <span id="drawn-count-text">已開出 0 / 50 球</span>
+          <span>⭐ 金框格為贊助商幸運格</span>
+        </div>
+      </div>
+
+      <!-- 已開球號紀錄 -->
+      <div class="panel" style="padding:12px 14px;">
+        <div style="font-size:0.85rem; font-weight:700; color:var(--gold-300); margin-bottom:6px;">已開出球號（依開獎順序）</div>
+        <div id="drawn-history" style="display:flex; flex-wrap:wrap; gap:6px; font-size:0.86rem; color:var(--text-muted);">尚無開球</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script type="module" src="js/index-app.js"></script>
+</body>
+</html>

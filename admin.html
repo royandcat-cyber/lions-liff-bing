@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>獅子會年會｜四級控場管理後台</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body>
+  <main class="admin-shell">
+    <!-- 單機模擬角色切換器（僅 ?mock=1 顯示） -->
+    <section id="mock-admin-bar" class="panel hidden" style="padding:12px 16px; border-color:#38bdf8;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="badge badge-mock">🧪 單機模擬角色切換</span>
+          <button type="button" class="btn btn-navy btn-sm mock-role-btn" data-role="SUPER_ADMIN">L1 總控</button>
+          <button type="button" class="btn btn-navy btn-sm mock-role-btn" data-role="HOST">L2 控場</button>
+          <button type="button" class="btn btn-navy btn-sm mock-role-btn" data-role="STAFF">L3 核銷</button>
+          <button type="button" class="btn btn-navy btn-sm mock-role-btn" data-role="PLAYER">L4 賓客</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <a href="index.html?mock=1" target="_blank" class="btn btn-navy btn-sm">開手機端</a>
+          <a href="screen.html?mock=1" target="_blank" class="btn btn-navy btn-sm">開大螢幕</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 頂部身分與狀態列 -->
+    <header class="panel" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div>
+        <h1 class="gold-title" style="margin:0; font-size:1.45rem;">獅子會年會賓果控場台</h1>
+        <div id="admin-round-info" style="font-size:0.88rem; color:var(--text-muted);">第 1 輪｜載入中...</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span id="admin-actor-name" style="font-weight:700;">未登入</span>
+        <span id="admin-role-badge" class="badge">訪客</span>
+        <button id="logout-btn" type="button" class="btn btn-navy btn-sm hidden">登出</button>
+      </div>
+    </header>
+
+    <!-- 登入區（音控筆電 PIN / LINE 登入） -->
+    <section id="login-section" class="admin-grid-2 hidden">
+      <div class="panel">
+        <h2 class="gold-title" style="margin:0 0 8px; font-size:1.2rem;">音控筆電 / PIN 碼快速登入</h2>
+        <p style="margin:0 0 12px; color:var(--text-muted); font-size:0.88rem;">
+          支援 L1 總控 PIN（SUPER_ADMIN_PIN）或 L2 音控 PIN（HOST_PIN）登入控場。
+        </p>
+        <form id="pin-login-form">
+          <div class="field">
+            <label for="pin-operator-name">操作人名稱（選填）</label>
+            <input id="pin-operator-name" class="input" type="text" maxlength="30" placeholder="例如：主舞台音控台" />
+          </div>
+          <div class="field">
+            <label for="pin-input">PIN 密碼</label>
+            <input id="pin-input" class="input" type="password" required placeholder="請輸入 PIN 碼" />
+          </div>
+          <button type="submit" class="btn btn-gold" style="width:100%;">PIN 碼登入</button>
+        </form>
+      </div>
+
+      <div class="panel" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h2 class="gold-title" style="margin:0 0 8px; font-size:1.2rem;">LINE 帳號登入驗證</h2>
+          <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.88rem;">
+            已核准的工作人員或尚未申請權限的獅友，請使用 LINE 登入以自動判定 L1–L4 權限。
+          </p>
+        </div>
+        <button id="line-admin-login-btn" type="button" class="btn btn-navy" style="width:100%;">使用 LINE 帳號登入</button>
+      </div>
+    </section>
+
+    <!-- L4 賓客權限不足：顯示「申請成為工作人員」表單 -->
+    <section id="apply-staff-section" class="panel hidden" style="max-width:560px; margin:0 auto; width:100%;">
+      <h2 class="gold-title" style="margin:0 0 8px; font-size:1.3rem;">申請成為工作人員</h2>
+      <p id="apply-status-banner" style="margin:0 0 14px; color:var(--text-muted); font-size:0.92rem;">
+        您目前為 L4 賓客身分，送出申請後將由 L1 總控一鍵審核開通權限。
+      </p>
+      <form id="apply-staff-form">
+        <div class="field">
+          <label for="apply-name">真實姓名</label>
+          <input id="apply-name" class="input" type="text" required maxlength="40" placeholder="請輸入您的姓名" />
+        </div>
+        <div class="field">
+          <label for="apply-club">所屬分會</label>
+          <input id="apply-club" class="input" type="text" required maxlength="40" placeholder="例如：台北仁愛分會" />
+        </div>
+        <div class="field">
+          <label for="apply-role">申請職務</label>
+          <select id="apply-role" class="select">
+            <option value="STAFF">L3 領獎核銷員（核對核銷碼）</option>
+            <option value="HOST">L2 控場主持人／音控（抽球與大螢幕）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="apply-note">備註（選填）</label>
+          <input id="apply-note" class="input" type="text" maxlength="120" placeholder="例如：主舞台報到組支援" />
+        </div>
+        <button type="submit" class="btn btn-gold" style="width:100%;">送出工作人員申請</button>
+      </form>
+    </section>
+
+    <!-- 3 大固定分頁（L1–L3 依權限顯示） -->
+    <section id="admin-workspace" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+      <nav class="tabs-bar" aria-label="後台功能分頁">
+        <button id="tab-btn-host" type="button" class="tab-btn" data-tab="host">🎲 控場抽球(L1/L2)</button>
+        <button id="tab-btn-staff" type="button" class="tab-btn" data-tab="staff">🎁 領獎核銷(L1/L3)</button>
+        <button id="tab-btn-super" type="button" class="tab-btn" data-tab="super">⚙️ 總控管理(僅L1)</button>
+      </nav>
+
+      <!-- 分頁 1：🎲 控場抽球(L1/L2) -->
+      <section id="tab-panel-host" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="admin-grid-2">
+          <div class="panel">
+            <h2 class="gold-title" style="margin:0 0 12px; font-size:1.2rem;">抽球與現場控場</h2>
+            <div style="display:flex; gap:10px; align-items:center; margin-bottom:14px;">
+              <div style="flex:1;">
+                <div style="font-size:0.82rem; color:var(--text-muted);">最新球號</div>
+                <div id="host-latest-ball" style="font-size:2.6rem; font-weight:900; color:var(--gold-300); line-height:1;">--</div>
+              </div>
+              <div style="flex:2; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                <span id="host-stat-cards" class="badge">參與 0 人</span>
+                <span id="host-stat-listen" class="badge">聽牌 0 人</span>
+                <span id="host-stat-win" class="badge badge-success">中獎 0 人</span>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <button id="draw-ball-btn" type="button" class="btn btn-gold" style="font-size:1.1rem;">🎱 抽出下一顆金球（1–50）</button>
+              <form id="manual-ball-form" style="display:flex; gap:8px;">
+                <input id="manual-ball-input" class="input" type="number" min="1" max="50" required placeholder="實體球補號 1–50" style="flex:1;" />
+                <button type="submit" class="btn btn-navy">手動補號</button>
+              </form>
+              <button id="toggle-qr-btn" type="button" class="btn btn-navy">大螢幕 QR：顯示中（點擊切換）</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2 class="gold-title" style="margin:0 0 10px; font-size:1.2rem;">已開球號一覽</h2>
+            <div id="host-drawn-list" style="display:flex; flex-wrap:wrap; gap:6px; color:var(--text-muted);">尚無開球</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 class="gold-title" style="margin:0 0 10px; font-size:1.15rem;">本輪參與名單與戰況</h2>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>獅友</th>
+                  <th>分會</th>
+                  <th>桌號</th>
+                  <th>連線數</th>
+                  <th>狀態</th>
+                </tr>
+              </thead>
+              <tbody id="host-cards-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 分頁 2：🎁 領獎核銷(L1/L3) -->
+      <section id="tab-panel-staff" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="panel">
+          <h2 class="gold-title" style="margin:0 0 10px; font-size:1.2rem;">輸入核銷碼標記「已領獎」</h2>
+          <form id="redeem-form" style="display:flex; gap:10px; flex-wrap:wrap;">
+            <input id="redeem-code-input" class="input" type="text" required placeholder="請輸入核銷碼，例如 LION-A1B2C3" style="flex:1; min-width:220px; text-transform:uppercase;" />
+            <button type="submit" class="btn btn-gold">確認核銷領獎</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2 class="gold-title" style="margin:0 0 10px; font-size:1.15rem;">中獎名單與核銷狀態</h2>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>得獎者</th>
+                  <th>分會 / 桌號</th>
+                  <th>中獎球</th>
+                  <th>核銷碼</th>
+                  <th>狀態</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="staff-winners-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 分頁 3：⚙️ 總控管理(僅L1) -->
+      <section id="tab-panel-super" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="admin-grid-2">
+          <!-- 局次規則與贊助商設定 -->
+          <div class="panel">
+            <h2 class="gold-title" style="margin:0 0 10px; font-size:1.2rem;">局次規則與 5 組贊助商設定</h2>
+            <form id="settings-form">
+              <div class="field">
+                <label for="set-title">活動標題</label>
+                <input id="set-title" class="input" type="text" required maxlength="50" />
+              </div>
+              <div class="field">
+                <label for="set-lines">中獎連線數（1–12 條）</label>
+                <input id="set-lines" class="input" type="number" min="1" max="12" required />
+              </div>
+              <div class="field">
+                <label>5 組贊助商名稱（同時顯示於幸運格與跑馬燈）</label>
+                <div style="display:grid; gap:6px;">
+                  <input class="input sponsor-input" type="text" required maxlength="30" placeholder="贊助商 1" />
+                  <input class="input sponsor-input" type="text" required maxlength="30" placeholder="贊助商 2" />
+                  <input class="input sponsor-input" type="text" required maxlength="30" placeholder="贊助商 3" />
+                  <input class="input sponsor-input" type="text" required maxlength="30" placeholder="贊助商 4" />
+                  <input class="input sponsor-input" type="text" required maxlength="30" placeholder="贊助商 5" />
+                </div>
+              </div>
+              <label style="display:flex; align-items:center; gap:10px; margin:12px 0; cursor:pointer; font-weight:700;">
+                <input id="set-block-staff" type="checkbox" style="width:20px; height:20px;" />
+                <span>開啟「禁止工作人員領卡」（L1–L3 不可領卡抽獎）</span>
+              </label>
+              <button type="submit" class="btn btn-gold" style="width:100%;">儲存局次設定</button>
+            </form>
+          </div>
+
+          <!-- 危險操作區（須二次輸入確認碼） -->
+          <div class="panel" style="border-color:rgba(239,68,68,0.45); display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+            <div>
+              <h2 style="margin:0 0 8px; color:#fecaca; font-size:1.2rem;">⚠️ 局次重置與危險操作</h2>
+              <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.9rem;">
+                為防止現場誤觸，「開新輪次」與「清空測試資料」皆需二次輸入指定確認碼才可執行。
+              </p>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <button id="open-new-round-dialog-btn" type="button" class="btn btn-navy">🔄 結束本輪並開啟新輪次</button>
+                <button id="open-reset-dialog-btn" type="button" class="btn btn-danger">🗑️ 清空本輪測試資料（卡與得獎）</button>
+              </div>
+            </div>
+            <div style="font-size:0.84rem; color:var(--text-muted);">
+              稽核紀錄表（lions_bingo_audit_logs）受資料庫防竄改保護，永久保留不會被清空。
+            </div>
+          </div>
+        </div>
+
+        <!-- 工作人員審核與撤銷 -->
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <h2 class="gold-title" style="margin:0; font-size:1.15rem;">工作人員權限審核與撤銷</h2>
+            <button id="refresh-admins-btn" type="button" class="btn btn-navy btn-sm">重新整理</button>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>姓名 / 分會</th>
+                  <th>目前角色</th>
+                  <th>申請角色 / 備註</th>
+                  <th>狀態</th>
+                  <th>審核 / 撤銷</th>
+                </tr>
+              </thead>
+              <tbody id="super-admins-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 不可竄改稽核紀錄 -->
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <h2 class="gold-title" style="margin:0; font-size:1.15rem;">不可竄改稽核紀錄（Audit Logs）</h2>
+            <button id="refresh-logs-btn" type="button" class="btn btn-navy btn-sm">重新整理</button>
+          </div>
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>時間</th>
+                  <th>操作者</th>
+                  <th>角色</th>
+                  <th>動作</th>
+                  <th>目標</th>
+                </tr>
+              </thead>
+              <tbody id="super-logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- 二次確認碼對話框 -->
+  <dialog id="confirm-danger-dialog" class="modal-dialog">
+    <h3 id="danger-dialog-title" class="gold-title" style="margin:0 0 8px;">請輸入確認碼</h3>
+    <p id="danger-dialog-desc" style="margin:0 0 12px; font-size:0.92rem; color:var(--text-muted);"></p>
+    <form id="danger-dialog-form">
+      <div class="field">
+        <label for="danger-confirm-input">確認碼</label>
+        <input id="danger-confirm-input" class="input" type="text" required autocomplete="off" />
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button id="danger-cancel-btn" type="button" class="btn btn-navy">取消</button>
+        <button type="submit" class="btn btn-danger">確認執行</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script type="module" src="js/admin-app.js"></script>
+</body>
+</html>
