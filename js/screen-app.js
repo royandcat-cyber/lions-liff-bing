@@ -6,11 +6,14 @@ import {
 } from "./api.js";
 import { renderQrSvg } from "./qr.js";
 
+const cfg = window.LIONS_BINGO_CONFIG || {};
+
 const state = {
   round: null,
   lastBallShown: null,
   seenWinnerIds: new Set(),
   initializedWinners: false,
+  wasFinished: false,
   autoCloseTimer: null,
 };
 
@@ -18,7 +21,9 @@ const els = {
   screenTitle: document.getElementById("screen-title"),
   screenRoundBadge: document.getElementById("screen-round-badge"),
   screenMockBadge: document.getElementById("screen-mock-badge"),
+  screenFinishedBanner: document.getElementById("screen-finished-banner"),
   statPlayers: document.getElementById("stat-players"),
+  statLocked: document.getElementById("stat-locked"),
   statListening: document.getElementById("stat-listening"),
   statDrawn: document.getElementById("stat-drawn"),
   statWinners: document.getElementById("stat-winners"),
@@ -43,8 +48,9 @@ function renderQr() {
   els.qrSvgSlot.replaceChildren(renderQrSvg(entryUrl));
 }
 
-function showWinnerOverlay(winners, subtitle) {
+function showWinnerOverlay(winners, titleText, subtitle) {
   if (!winners || winners.length === 0) return;
+  els.winnerOverlayTitle.textContent = titleText;
   els.winnerOverlaySub.textContent = subtitle;
   const frag = document.createDocumentFragment();
   winners.forEach((w) => {
@@ -83,12 +89,21 @@ function renderRound(round) {
   if (prevRoundId && prevRoundId !== round.id) {
     state.seenWinnerIds.clear();
     state.lastBallShown = null;
+    state.wasFinished = false;
     hideWinnerOverlay();
   }
 
-  els.screenTitle.textContent = round.title || "獅子會年會榮耀賓果";
-  els.screenRoundBadge.textContent = `第 ${round.round_no} 輪｜目標 ${round.required_lines} 條線`;
+  const brand = round.title || cfg.EVENT_TITLE || "台北市梅花之友會";
+  const maxWinners = round.max_winners || 2;
+  const finished = round.status === "FINISHED" || round.status === "ended";
+
+  document.title = `${brand}｜16:9 投影大螢幕`;
+  els.screenTitle.textContent = brand;
+  els.screenRoundBadge.textContent =
+    `第 ${round.round_no} 輪｜目標 ${round.required_lines} 條線｜名額 ${maxWinners} 位`;
+
   els.statPlayers.textContent = String(round.total_cards || 0);
+  els.statLocked.textContent = String(round.locked_cards || 0);
   els.statListening.textContent = String(round.listening_count || 0);
 
   const drawn = Array.isArray(round.drawn_numbers) ? round.drawn_numbers : [];
@@ -96,12 +111,22 @@ function renderRound(round) {
   const winnersFeed = Array.isArray(round.winners_feed) ? round.winners_feed : [];
 
   els.statDrawn.textContent = `${drawn.length}/50`;
-  els.statWinners.textContent = String(winnersFeed.length);
+  els.statWinners.textContent = `${winnersFeed.length}/${maxWinners}`;
+
+  if (finished) {
+    els.screenFinishedBanner.classList.remove("hidden");
+    els.screenFinishedBanner.textContent =
+      `🏆 本輪已開出 ${winnersFeed.length} 位得獎者，遊戲已圓滿結束！`;
+  } else {
+    els.screenFinishedBanner.classList.add("hidden");
+  }
 
   // 金球動畫
   if (round.last_drawn_number) {
     els.goldBall.textContent = String(round.last_drawn_number);
-    els.ballSubStatus.textContent = `第 ${drawn.length} 球已開出`;
+    els.ballSubStatus.textContent = finished
+      ? `第 ${drawn.length} 球開出後遊戲圓滿結束`
+      : `第 ${drawn.length} 球已開出`;
     if (state.lastBallShown !== round.last_drawn_number) {
       els.goldBall.classList.remove("animate-draw");
       void els.goldBall.offsetWidth;
@@ -115,7 +140,7 @@ function renderRound(round) {
   }
 
   // QR 顯示與否
-  if (round.show_qr) {
+  if (round.show_qr && !finished) {
     els.qrContainer.classList.remove("hidden");
   } else {
     els.qrContainer.classList.add("hidden");
@@ -133,34 +158,51 @@ function renderRound(round) {
   }
   els.board50.replaceChildren(boardFrag);
 
-  // 5 組贊助商跑馬燈（複製兩輪達成無縫滾動）
+  // 5 組贊助商跑馬燈
   const sponsors = Array.isArray(round.sponsors) && round.sponsors.length > 0
     ? round.sponsors
     : ["金獅榮譽贊助"];
   const mFrag = document.createDocumentFragment();
   for (let rep = 0; rep < 2; rep++) {
     sponsors.forEach((sp) => {
-      mFrag.appendChild(el("span", { text: `🦁 榮耀贊助：${sp}` }));
+      mFrag.appendChild(el("span", { text: `🌸 榮耀贊助：${sp}` }));
     });
   }
   els.marqueeTrack.replaceChildren(mFrag);
 
-  // 偵測新得獎者並自動彈出金色得獎卡（同球多人中獎自動並列）
+  // 偵測新得獎者或滿額結束時自動彈出金色得獎榮耀榜
   if (!state.initializedWinners) {
     winnersFeed.forEach((w) => state.seenWinnerIds.add(w.id));
     state.initializedWinners = true;
+    state.wasFinished = finished;
   } else {
     const newlyWon = winnersFeed.filter((w) => !state.seenWinnerIds.has(w.id));
     if (newlyWon.length > 0) {
       newlyWon.forEach((w) => state.seenWinnerIds.add(w.id));
       const ballNum = newlyWon[0].winning_ball;
+      if (finished) {
+        showWinnerOverlay(
+          winnersFeed,
+          `🏆 ${brand}｜本輪遊戲圓滿結束 🏆`,
+          `已開出最終 ${winnersFeed.length} 位得獎榮耀名單！（最後開出第 ${ballNum} 球）`,
+        );
+      } else {
+        showWinnerOverlay(
+          newlyWon,
+          `🎉 ${brand}｜得獎榮耀榜 🎉`,
+          newlyWon.length > 1
+            ? `第 ${ballNum} 球同時開出 ${newlyWon.length} 位幸運得獎貴賓！`
+            : `第 ${ballNum} 球恭喜得獎！`,
+        );
+      }
+    } else if (finished && !state.wasFinished && winnersFeed.length > 0) {
       showWinnerOverlay(
-        newlyWon,
-        newlyWon.length > 1
-          ? `第 ${ballNum} 球同時開出 ${newlyWon.length} 位幸運得獎獅友！`
-          : `第 ${ballNum} 球恭喜得獎！`,
+        winnersFeed,
+        `🏆 ${brand}｜本輪遊戲圓滿結束 🏆`,
+        `已開出最終 ${winnersFeed.length} 位得獎榮耀名單！`,
       );
     }
+    state.wasFinished = finished;
   }
 }
 
@@ -172,7 +214,13 @@ document.addEventListener("keydown", (e) => {
 els.openWinnersBtn.addEventListener("click", () => {
   const feed = state.round?.winners_feed || [];
   if (feed.length === 0) return;
-  showWinnerOverlay(feed, `本輪累計共 ${feed.length} 位得獎獅友`);
+  const brand = state.round?.title || cfg.EVENT_TITLE || "台北市梅花之友會";
+  const finished = state.round?.status === "FINISHED" || state.round?.status === "ended";
+  showWinnerOverlay(
+    feed,
+    finished ? `🏆 ${brand}｜本輪最終得獎榮耀榜 🏆` : `🎉 ${brand}｜得獎榮耀榜 🎉`,
+    `本輪累計共 ${feed.length} 位得獎貴賓`,
+  );
 });
 
 async function initScreen() {

@@ -4,7 +4,12 @@ import { HttpError } from "./auth.ts";
 import { handlePlayerAction } from "./handlers/player.ts";
 import { handleAdminAction } from "./handlers/admin.ts";
 
-const PLAYER_ACTIONS = new Set(["player_status", "claim_card", "apply_staff"]);
+const PLAYER_ACTIONS = new Set([
+  "player_status",
+  "claim_card",
+  "lock_card",
+  "apply_staff",
+]);
 const ADMIN_ACTIONS = new Set([
   "pin_login",
   "line_admin_login",

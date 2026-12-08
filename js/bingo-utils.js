@@ -13,17 +13,28 @@ export const BINGO_LINES = [
   [4, 8, 12, 16, 20],
 ];
 
-export function evaluateGrid(grid, litNumbersSet, requiredLines = 1) {
+export function evaluateGrid(grid, litNumbersSet, requiredLines = 2) {
+  if (!Array.isArray(grid) || grid.length !== 25) {
+    return {
+      linesCompleted: 0,
+      completedLines: [],
+      isListening: false,
+      isWinner: false,
+      winningCells: new Set(),
+    };
+  }
+
   let linesCompleted = 0;
+  const completedLines = [];
   const winningCells = new Set();
   const missingByFour = [];
 
-  for (const line of BINGO_LINES) {
+  BINGO_LINES.forEach((line, lineIdx) => {
     let lit = 0;
     let missingVal = null;
     for (const idx of line) {
-      const val = grid[idx];
-      if (val === 0 || litNumbersSet.has(val)) {
+      const val = Number(grid[idx]);
+      if (val > 0 && litNumbersSet.has(val)) {
         lit += 1;
       } else {
         missingVal = val;
@@ -31,11 +42,12 @@ export function evaluateGrid(grid, litNumbersSet, requiredLines = 1) {
     }
     if (lit === 5) {
       linesCompleted += 1;
+      completedLines.push(lineIdx);
       for (const idx of line) winningCells.add(idx);
-    } else if (lit === 4 && missingVal !== null) {
+    } else if (lit === 4 && missingVal > 0) {
       missingByFour.push(missingVal);
     }
-  }
+  });
 
   let isListening = false;
   if (linesCompleted < requiredLines && missingByFour.length > 0) {
@@ -51,6 +63,7 @@ export function evaluateGrid(grid, litNumbersSet, requiredLines = 1) {
 
   return {
     linesCompleted,
+    completedLines,
     isListening,
     isWinner: linesCompleted >= requiredLines,
     winningCells,
@@ -83,7 +96,7 @@ export function el(tag, attrs = {}, children = []) {
 }
 
 export function safeAvatarNode(url, name, className = "avatar-circle") {
-  const initial = (String(name || "獅").trim()[0] || "獅").toUpperCase();
+  const initial = (String(name || "梅").trim()[0] || "梅").toUpperCase();
   const isSafeUrl = typeof url === "string" &&
     (url.startsWith("https://") || url.startsWith("data:image/"));
 
@@ -91,7 +104,7 @@ export function safeAvatarNode(url, name, className = "avatar-circle") {
     return el("div", { class: className, text: initial });
   }
 
-  const img = el("img", { class: className, src: url, alt: `${name || "獅友"}頭像` });
+  const img = el("img", { class: className, src: url, alt: `${name || "賓客"}頭像` });
   img.addEventListener("error", () => {
     const fallback = el("div", { class: className, text: initial });
     img.replaceWith(fallback);

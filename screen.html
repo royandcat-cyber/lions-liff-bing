@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>獅子會年會｜16:9 投影大螢幕</title>
+  <title>台北市梅花之友會｜16:9 投影大螢幕</title>
   <link rel="stylesheet" href="css/theme.css" />
 </head>
 <body>
@@ -11,14 +11,18 @@
     <!-- 頂部統計與局次 -->
     <header class="panel screen-header">
       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-        <h1 id="screen-title" class="gold-title" style="margin:0; font-size:clamp(1.4rem, 2.6vw, 2.2rem);">獅子會年會榮耀賓果</h1>
-        <span id="screen-round-badge" class="badge">第 1 輪｜目標 1 條線</span>
+        <h1 id="screen-title" class="gold-title" style="margin:0; font-size:clamp(1.4rem, 2.6vw, 2.2rem);">台北市梅花之友會</h1>
+        <span id="screen-round-badge" class="badge">第 1 輪｜目標 2 條線</span>
         <span id="screen-mock-badge" class="badge badge-mock hidden">🧪 單機模擬即時同步</span>
       </div>
       <div class="screen-stats">
         <div class="stat-pill">
           <div id="stat-players" class="stat-val">0</div>
           <div class="stat-lbl">參與人數</div>
+        </div>
+        <div class="stat-pill" style="border-color:rgba(34,197,94,0.55);">
+          <div id="stat-locked" class="stat-val" style="color:#86efac;">0</div>
+          <div class="stat-lbl">選號完成人數</div>
         </div>
         <div class="stat-pill">
           <div id="stat-listening" class="stat-val">0</div>
@@ -29,11 +33,16 @@
           <div class="stat-lbl">已開球數</div>
         </div>
         <button id="open-winners-btn" type="button" class="stat-pill" style="cursor:pointer;">
-          <div id="stat-winners" class="stat-val">0</div>
+          <div id="stat-winners" class="stat-val">0/2</div>
           <div class="stat-lbl">🏆 得獎名單</div>
         </button>
       </div>
     </header>
+
+    <!-- 遊戲圓滿結束橫幅 -->
+    <div id="screen-finished-banner" class="finished-banner hidden" style="font-size:1.35rem;">
+      🏆 本輪已開出 2 位得獎者，遊戲已圓滿結束！
+    </div>
 
     <!-- 中段：左側開獎金球＋QR、右側 1-50 號盤 -->
     <main class="screen-main">
@@ -45,7 +54,7 @@
         </div>
 
         <div id="qr-container" class="qr-card">
-          <div style="font-weight:900; font-size:0.95rem;">掃碼領取賓果卡</div>
+          <div style="font-weight:900; font-size:0.95rem;">掃碼報到選號</div>
           <div id="qr-svg-slot"></div>
           <div style="font-size:0.78rem; color:#334155;">請使用 LINE 掃描加入</div>
         </div>
@@ -66,7 +75,7 @@
   <div id="winner-overlay" class="winner-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="winner-overlay-title">
     <div class="winner-overlay-box">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <h2 id="winner-overlay-title" class="gold-title" style="margin:0; font-size:clamp(1.6rem, 3vw, 2.6rem);">🎉 賓果連線得獎榮耀榜 🎉</h2>
+        <h2 id="winner-overlay-title" class="gold-title" style="margin:0; font-size:clamp(1.6rem, 3vw, 2.6rem);">🎉 台北市梅花之友會｜得獎榮耀榜 🎉</h2>
         <button id="close-winner-overlay" type="button" class="btn btn-navy">關閉彈窗 (ESC)</button>
       </div>
       <p id="winner-overlay-sub" style="margin:8px 0 0; color:var(--gold-300); font-weight:700;"></p>

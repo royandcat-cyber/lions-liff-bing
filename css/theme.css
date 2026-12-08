@@ -256,10 +256,25 @@ textarea {
   flex-shrink: 0;
 }
 
+.bingo-grid-wrap {
+  position: relative;
+}
+
 .bingo-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 7px;
+  position: relative;
+  z-index: 1;
+}
+
+.bingo-lines-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
 }
 
 .bingo-cell {
@@ -273,9 +288,19 @@ textarea {
   align-items: center;
   justify-content: center;
   padding: 3px;
-  cursor: pointer;
+  cursor: default;
   user-select: none;
   transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.bingo-cell.is-pickable {
+  cursor: pointer;
+}
+
+.bingo-cell.is-empty-slot {
+  border-style: dashed;
+  border-color: rgba(212, 175, 55, 0.45);
+  background: rgba(5, 13, 26, 0.55);
 }
 
 .bingo-cell .cell-num {
@@ -321,17 +346,58 @@ textarea {
   color: #211600;
 }
 
-.bingo-cell.is-free .cell-num {
-  font-size: 16px;
-  letter-spacing: 0.04em;
-}
-
 .bingo-cell.is-latest {
   animation: cellPop 0.6s ease;
 }
 
 .bingo-cell.is-line-win {
   box-shadow: 0 0 22px #fde047, inset 0 0 0 2px #fff;
+}
+
+/* 1-50 選號盤 */
+.picker-50 {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .picker-50 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.picker-num {
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  background: rgba(8, 21, 41, 0.9);
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.picker-num:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.picker-num.is-picked {
+  background: linear-gradient(145deg, #ffe89e, #d4af37);
+  color: #1c1200;
+  border-color: #fff6d1;
+  box-shadow: 0 0 12px rgba(245, 211, 108, 0.55);
+}
+
+.finished-banner {
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(14, 34, 64, 0.95));
+  border: 2px solid var(--gold-400);
+  color: var(--gold-300);
+  text-align: center;
+  font-weight: 900;
 }
 
 .listening-banner {

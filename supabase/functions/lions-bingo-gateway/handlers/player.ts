@@ -17,33 +17,36 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-function generateCardData(sponsors: string[]) {
-  const pool = Array.from({ length: 50 }, (_, i) => i + 1);
-  const picked = shuffleArray(pool).slice(0, 24);
-  const grid: number[] = [];
-  let pIdx = 0;
-  for (let i = 0; i < 25; i++) {
-    if (i === 12) {
-      grid.push(0); // 中央格 FREE
-    } else {
-      grid.push(picked[pIdx++]);
-    }
-  }
-
-  const nonCenterIndices = shuffleArray(
-    Array.from({ length: 25 }, (_, i) => i).filter((i) => i !== 12),
-  ).slice(0, 5);
-
+function generateSponsorCells(sponsors: string[]) {
+  const indices = shuffleArray(Array.from({ length: 25 }, (_, i) => i)).slice(0, 5);
   const safeSponsors = Array.isArray(sponsors) && sponsors.length >= 5
     ? sponsors.slice(0, 5)
     : ["金獅榮譽贊助", "福爾摩沙分會", "仁愛獅子會", "光明企業贊助", "博愛公益基金"];
 
-  const sponsorCells = nonCenterIndices.map((idx, i) => ({
+  return indices.map((idx, i) => ({
     index: idx,
     sponsor: String(safeSponsors[i] || `贊助商 ${i + 1}`),
   }));
+}
 
-  return { grid, sponsorCells };
+function validate25Grid(rawGrid: unknown): number[] {
+  if (!Array.isArray(rawGrid) || rawGrid.length !== 25) {
+    throw new HttpError(400, "必須選滿 25 個號碼才可鎖定");
+  }
+  const seen = new Set<number>();
+  const nums: number[] = [];
+  for (const item of rawGrid) {
+    const n = Number(item);
+    if (!Number.isInteger(n) || n < 1 || n > 50) {
+      throw new HttpError(400, "號碼必須為 1 至 50 的整數");
+    }
+    if (seen.has(n)) {
+      throw new HttpError(400, `號碼 ${n} 重複，25 個號碼必須完全不重複`);
+    }
+    seen.add(n);
+    nums.push(n);
+  }
+  return nums;
 }
 
 async function getCurrentRound(supabase: SupabaseClient) {
@@ -57,6 +60,32 @@ async function getCurrentRound(supabase: SupabaseClient) {
     throw new HttpError(404, "目前尚無進行中的賓果局次");
   }
   return data;
+}
+
+async function syncRoundCardCounters(supabase: SupabaseClient, roundId: string) {
+  const [{ count: totalCount }, { count: lockedCount }] = await Promise.all([
+    supabase
+      .from("lions_bingo_cards")
+      .select("*", { count: "exact", head: true })
+      .eq("round_id", roundId),
+    supabase
+      .from("lions_bingo_cards")
+      .select("*", { count: "exact", head: true })
+      .eq("round_id", roundId)
+      .eq("is_locked", true),
+  ]);
+
+  const { data: updated } = await supabase
+    .from("lions_bingo_rounds")
+    .update({
+      total_cards: totalCount ?? 0,
+      locked_cards: lockedCount ?? 0,
+    })
+    .eq("id", roundId)
+    .select()
+    .single();
+
+  return updated;
 }
 
 export async function handlePlayerAction(
@@ -109,19 +138,18 @@ export async function handlePlayerAction(
   }
 
   if (action === "claim_card") {
-    if (round.status === "ended") {
-      throw new HttpError(400, "本局已結束，請等候下一局開始");
+    if (round.status === "FINISHED" || round.status === "ended") {
+      throw new HttpError(400, "本輪遊戲已圓滿結束，請等候下一輪開始");
     }
 
     const isStaff = ["SUPER_ADMIN", "HOST", "STAFF"].includes(roleInfo.role);
     if (round.block_staff_cards && isStaff) {
       throw new HttpError(
         403,
-        "本輪已開啟「禁止工作人員領卡」，工作人員無法領取賓果卡",
+        "本輪已開啟「禁止工作人員領卡」，工作人員無法參與抽獎",
       );
     }
 
-    // 若已領過卡，直接回傳原卡（UNIQUE(round_id, line_user_id) 防重整洗牌）
     const { data: existing } = await supabase
       .from("lions_bingo_cards")
       .select("*")
@@ -131,6 +159,10 @@ export async function handlePlayerAction(
 
     if (existing) {
       return { round, card: existing, alreadyClaimed: true };
+    }
+
+    if (Array.isArray(round.drawn_numbers) && round.drawn_numbers.length > 0) {
+      throw new HttpError(400, "本輪已開始抽球，無法再新領卡選號");
     }
 
     const clubName = String(body.club_name || "").trim();
@@ -144,7 +176,7 @@ export async function handlePlayerAction(
       throw new HttpError(400, "欄位長度超過限制");
     }
 
-    const { grid, sponsorCells } = generateCardData(round.sponsors);
+    const sponsorCells = generateSponsorCells(round.sponsors);
 
     const { error: insertErr } = await supabase
       .from("lions_bingo_cards")
@@ -155,12 +187,13 @@ export async function handlePlayerAction(
         club_name: clubName,
         table_no: tableNo,
         avatar_url: profile.picture,
-        grid,
+        grid: [],
         sponsor_cells: sponsorCells,
+        is_locked: false,
       });
 
     if (insertErr && insertErr.code !== "23505") {
-      throw new HttpError(500, "領卡失敗，請稍後再試");
+      throw new HttpError(500, "報到領卡失敗，請稍後再試");
     }
 
     const { data: savedCard } = await supabase
@@ -170,15 +203,7 @@ export async function handlePlayerAction(
       .eq("line_user_id", profile.lineUserId)
       .single();
 
-    const { count } = await supabase
-      .from("lions_bingo_cards")
-      .select("*", { count: "exact", head: true })
-      .eq("round_id", round.id);
-
-    await supabase
-      .from("lions_bingo_rounds")
-      .update({ total_cards: count ?? round.total_cards + 1 })
-      .eq("id", round.id);
+    const updatedRound = (await syncRoundCardCounters(supabase, round.id)) || round;
 
     await writeAuditLog(supabase, {
       roundId: round.id,
@@ -189,7 +214,64 @@ export async function handlePlayerAction(
       target: `${clubName} / ${tableNo}桌`,
     });
 
-    return { round, card: savedCard, alreadyClaimed: false };
+    return { round: updatedRound, card: savedCard, alreadyClaimed: false };
+  }
+
+  if (action === "lock_card") {
+    if (round.status === "FINISHED" || round.status === "ended") {
+      throw new HttpError(400, "本輪遊戲已圓滿結束，無法修改或鎖定號碼");
+    }
+    if (Array.isArray(round.drawn_numbers) && round.drawn_numbers.length > 0) {
+      throw new HttpError(400, "本輪已開始抽球，嚴禁再修改或鎖定號碼");
+    }
+    if (!body.confirmed) {
+      throw new HttpError(400, "請勾選「我已確認選號完成（鎖定後不可更改）」");
+    }
+
+    const { data: existing } = await supabase
+      .from("lions_bingo_cards")
+      .select("*")
+      .eq("round_id", round.id)
+      .eq("line_user_id", profile.lineUserId)
+      .maybeSingle();
+
+    if (!existing) {
+      throw new HttpError(404, "尚未完成報到，請先填寫分會、姓名與桌號");
+    }
+    if (existing.is_locked) {
+      throw new HttpError(400, "您的選號已完成鎖定，不可再更改");
+    }
+
+    const grid = validate25Grid(body.grid);
+
+    const { data: lockedCard, error: lockErr } = await supabase
+      .from("lions_bingo_cards")
+      .update({
+        grid,
+        is_locked: true,
+        locked_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id)
+      .eq("is_locked", false)
+      .select()
+      .maybeSingle();
+
+    if (lockErr || !lockedCard) {
+      throw new HttpError(400, "鎖定失敗或卡片已鎖定");
+    }
+
+    const updatedRound = (await syncRoundCardCounters(supabase, round.id)) || round;
+
+    await writeAuditLog(supabase, {
+      roundId: round.id,
+      actorId: profile.lineUserId,
+      actorName: existing.display_name,
+      actorRole: roleInfo.role,
+      action: "LOCK_CARD",
+      target: `${existing.club_name} / ${existing.table_no}桌`,
+    });
+
+    return { round: updatedRound, card: lockedCard };
   }
 
   if (action === "apply_staff") {

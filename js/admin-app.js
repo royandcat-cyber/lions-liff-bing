@@ -6,7 +6,6 @@ import {
   subscribeRoundRealtime,
 } from "./api.js";
 import {
-  getMockPlayerProfile,
   getMockRole,
   setMockRole,
 } from "./mock-engine.js";
@@ -29,6 +28,7 @@ const state = {
 
 const els = {
   mockAdminBar: document.getElementById("mock-admin-bar"),
+  adminBrandTitle: document.getElementById("admin-brand-title"),
   adminRoundInfo: document.getElementById("admin-round-info"),
   adminActorName: document.getElementById("admin-actor-name"),
   adminRoleBadge: document.getElementById("admin-role-badge"),
@@ -52,13 +52,16 @@ const els = {
   tabPanelHost: document.getElementById("tab-panel-host"),
   tabPanelStaff: document.getElementById("tab-panel-staff"),
   tabPanelSuper: document.getElementById("tab-panel-super"),
+  hostFinishedBanner: document.getElementById("host-finished-banner"),
   hostLatestBall: document.getElementById("host-latest-ball"),
   hostStatCards: document.getElementById("host-stat-cards"),
+  hostStatLocked: document.getElementById("host-stat-locked"),
   hostStatListen: document.getElementById("host-stat-listen"),
   hostStatWin: document.getElementById("host-stat-win"),
   drawBallBtn: document.getElementById("draw-ball-btn"),
   manualBallForm: document.getElementById("manual-ball-form"),
   manualBallInput: document.getElementById("manual-ball-input"),
+  manualBallSubmitBtn: document.getElementById("manual-ball-submit-btn"),
   toggleQrBtn: document.getElementById("toggle-qr-btn"),
   hostDrawnList: document.getElementById("host-drawn-list"),
   hostCardsTbody: document.getElementById("host-cards-tbody"),
@@ -68,6 +71,7 @@ const els = {
   settingsForm: document.getElementById("settings-form"),
   setTitle: document.getElementById("set-title"),
   setLines: document.getElementById("set-lines"),
+  setMaxWinners: document.getElementById("set-max-winners"),
   setBlockStaff: document.getElementById("set-block-staff"),
   sponsorInputs: [...document.querySelectorAll(".sponsor-input")],
   openNewRoundDialogBtn: document.getElementById("open-new-round-dialog-btn"),
@@ -119,10 +123,24 @@ function renderHostTab() {
   const r = state.round;
   if (!r) return;
   const drawn = Array.isArray(r.drawn_numbers) ? r.drawn_numbers : [];
+  const finished = r.status === "FINISHED" || r.status === "ended";
+  const maxWinners = r.max_winners || 2;
+  const winCount = (r.winners_feed || []).length;
+
   els.hostLatestBall.textContent = r.last_drawn_number ?? "--";
-  els.hostStatCards.textContent = `參與 ${r.total_cards || 0} 人`;
-  els.hostStatListen.textContent = `聽牌 ${r.listening_count || 0} 人`;
-  els.hostStatWin.textContent = `中獎 ${(r.winners_feed || []).length} 人`;
+  els.hostStatCards.textContent = `參與人數 ${r.total_cards || 0}`;
+  els.hostStatLocked.textContent = `選號完成人數 ${r.locked_cards || 0}`;
+  els.hostStatListen.textContent = `聽牌 ${r.listening_count || 0}`;
+  els.hostStatWin.textContent = `中獎 ${winCount}/${maxWinners}`;
+
+  els.hostFinishedBanner.classList.toggle("hidden", !finished);
+  els.drawBallBtn.disabled = finished;
+  els.manualBallInput.disabled = finished;
+  els.manualBallSubmitBtn.disabled = finished;
+  els.drawBallBtn.textContent = finished
+    ? "🔒 本輪已滿額結束（抽球已鎖定）"
+    : "🎱 抽出下一顆金球（1–50）";
+
   els.toggleQrBtn.textContent = r.show_qr
     ? "大螢幕 QR：顯示中（點擊隱藏）"
     : "大螢幕 QR：已隱藏（點擊顯示）";
@@ -140,21 +158,25 @@ function renderHostTab() {
   const tFrag = document.createDocumentFragment();
   if (state.cards.length === 0) {
     tFrag.appendChild(
-      el("tr", {}, el("td", { colspan: "5", style: "color:var(--text-muted);", text: "尚無賓客領卡" })),
+      el("tr", {}, el("td", { colspan: "6", style: "color:var(--text-muted);", text: "尚無賓客報到" })),
     );
   } else {
     state.cards.forEach((c) => {
+      const lockBadge = c.is_locked
+        ? el("span", { class: "badge badge-success", text: "✅ 已鎖定" })
+        : el("span", { class: "badge", text: "⏳ 選號中" });
       const statusBadge = c.is_winner
         ? el("span", { class: "badge badge-success", text: "🏆 已中獎" })
         : c.is_listening
         ? el("span", { class: "badge", text: "🔥 聽牌中" })
-        : el("span", { style: "color:var(--text-muted);", text: "進行中" });
+        : el("span", { style: "color:var(--text-muted);", text: c.is_locked ? "對獎中" : "未參與算獎" });
       tFrag.appendChild(
         el("tr", {}, [
           el("td", { text: c.display_name }),
           el("td", { text: c.club_name }),
           el("td", { text: c.table_no }),
-          el("td", { text: String(c.lines_completed) }),
+          el("td", {}, lockBadge),
+          el("td", { text: String(c.lines_completed || 0) }),
           el("td", {}, statusBadge),
         ]),
       );
@@ -204,15 +226,15 @@ function renderStaffTab() {
 function renderSuperTab() {
   if (state.actor?.role !== "SUPER_ADMIN" || !state.round) return;
   const r = state.round;
-  els.setTitle.value = r.title || "";
-  els.setLines.value = String(r.required_lines || 1);
+  els.setTitle.value = r.title || cfg.EVENT_TITLE || "台北市梅花之友會";
+  els.setLines.value = String(r.required_lines || 2);
+  els.setMaxWinners.value = String(r.max_winners || 2);
   els.setBlockStaff.checked = Boolean(r.block_staff_cards);
   const sponsors = Array.isArray(r.sponsors) ? r.sponsors : [];
   els.sponsorInputs.forEach((inp, i) => {
     inp.value = sponsors[i] || "";
   });
 
-  // 人員列表
   const aFrag = document.createDocumentFragment();
   if (state.admins.length === 0) {
     aFrag.appendChild(
@@ -264,7 +286,6 @@ function renderSuperTab() {
   }
   els.superAdminsTbody.replaceChildren(aFrag);
 
-  // 稽核紀錄
   const lFrag = document.createDocumentFragment();
   if (state.logs.length === 0) {
     lFrag.appendChild(
@@ -288,6 +309,10 @@ function renderSuperTab() {
 }
 
 function renderShell() {
+  const brand = state.round?.title || cfg.EVENT_TITLE || "台北市梅花之友會";
+  document.title = `${brand}｜四級控場管理後台`;
+  els.adminBrandTitle.textContent = `${brand} 賓果控場台`;
+
   const actor = state.actor;
   if (!actor) {
     els.adminActorName.textContent = "未登入";
@@ -304,14 +329,8 @@ function renderShell() {
   els.logoutBtn.classList.toggle("hidden", isMockMode());
   els.loginSection.classList.add("hidden");
 
-  if (state.round) {
-    els.adminRoundInfo.textContent =
-      `第 ${state.round.round_no} 輪｜${state.round.title}｜目標 ${state.round.required_lines} 條線`;
-  } else if (actor.role === "PLAYER") {
-    els.adminRoundInfo.textContent = "目前身分：L4 賓客（尚未開通工作人員權限）";
-  }
-
   if (actor.role === "PLAYER") {
+    els.adminRoundInfo.textContent = "目前身分：L4 賓客（尚未開通工作人員權限）";
     els.adminWorkspace.classList.add("hidden");
     els.applyStaffSection.classList.remove("hidden");
     if (!els.applyName.value) els.applyName.value = actor.displayName || "";
@@ -323,6 +342,12 @@ function renderShell() {
       els.applyStatusBanner.textContent = "您目前為 L4 賓客身分，送出申請後將由 L1 總控一鍵審核開通權限。";
     }
     return;
+  }
+
+  if (state.round) {
+    const statusText = state.round.status === "FINISHED" ? "已圓滿結束" : state.round.status === "active" ? "開獎中" : "報到選號中";
+    els.adminRoundInfo.textContent =
+      `第 ${state.round.round_no} 輪｜${statusText}｜目標 ${state.round.required_lines} 條線｜名額 ${state.round.max_winners || 2} 位`;
   }
 
   els.applyStaffSection.classList.add("hidden");
@@ -392,7 +417,6 @@ async function performLineLogin() {
   await refreshAdminState();
 }
 
-// Event Listeners
 els.pinLoginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
@@ -462,7 +486,7 @@ els.drawBallBtn.addEventListener("click", async () => {
   } catch (err) {
     showToast(err.message, "error");
   } finally {
-    els.drawBallBtn.disabled = false;
+    renderHostTab();
   }
 });
 
@@ -472,7 +496,8 @@ els.manualBallForm.addEventListener("submit", async (e) => {
     const ball = Number(els.manualBallInput.value);
     const res = await callGateway("manual_ball", { ball }, { idToken: state.idToken });
     els.manualBallInput.value = "";
-    showToast(`手動補號完成：${res.ball}`, "success");
+    const finishedMsg = res.round?.status === "FINISHED" ? "｜已滿額自動結束！" : "";
+    showToast(`手動補號完成：${res.ball}${finishedMsg}`, "success");
     await refreshAdminState();
   } catch (err) {
     showToast(err.message, "error");
@@ -513,6 +538,7 @@ els.settingsForm.addEventListener("submit", async (e) => {
       {
         title: els.setTitle.value.trim(),
         required_lines: Number(els.setLines.value),
+        max_winners: Number(els.setMaxWinners.value),
         sponsors,
         block_staff_cards: els.setBlockStaff.checked,
       },
@@ -594,7 +620,6 @@ async function initAdmin() {
     return;
   }
 
-  // 正式模式：若有暫存 Gateway Token，先嘗試恢復工作人員工作階段
   if (getStoredGatewayToken()) {
     try {
       const res = await callGateway("admin_state");

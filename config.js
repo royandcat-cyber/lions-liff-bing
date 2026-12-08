@@ -2,7 +2,10 @@
  * 公開前端設定檔（僅放公開參數，嚴禁放入任何 Secret 或 Service Role Key）
  */
 window.LIONS_BINGO_CONFIG = {
-  // LINE Developers Console 取得的 LIFF ID（例如：200xxxxxxx-xxxxxxxx）
+  // 活動主辦單位主標題
+  EVENT_TITLE: "台北市梅花之友會",
+
+  // LINE Developers Console 取得的 LIFF ID
   LIFF_ID: "2013000376-307OKKxz",
 
   // Supabase 專案公開網址與 Anon Public Key

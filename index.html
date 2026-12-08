@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>獅子會年會｜數位桌次賓果</title>
+  <title>台北市梅花之友會｜數位桌次賓果</title>
   <link rel="stylesheet" href="css/theme.css" />
 </head>
 <body>
@@ -25,23 +25,28 @@
       </div>
     </section>
 
-    <!-- 頂部抬頭與個人資訊 -->
-    <header class="panel profile-bar">
-      <div class="profile-id">
-        <div id="avatar-slot" class="avatar-circle">獅</div>
-        <div style="min-width:0;">
-          <div id="user-name" style="font-weight:900; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">載入中...</div>
-          <div id="round-meta" style="font-size:0.82rem; color:var(--text-muted);">連線準備中</div>
+    <!-- 頂部品牌抬頭與個人資訊 -->
+    <header class="panel" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <div id="event-brand-title" class="gold-title" style="font-size:1.28rem;">台北市梅花之友會</div>
+        <span id="role-badge" class="badge">L4 賓客</span>
+      </div>
+      <div class="profile-bar">
+        <div class="profile-id">
+          <div id="avatar-slot" class="avatar-circle">梅</div>
+          <div style="min-width:0;">
+            <div id="user-name" style="font-weight:900; font-size:1.02rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">載入中...</div>
+            <div id="round-meta" style="font-size:0.82rem; color:var(--text-muted);">連線準備中</div>
+          </div>
         </div>
       </div>
-      <span id="role-badge" class="badge">L4 賓客</span>
     </header>
 
     <!-- 非 LINE 開啟引導卡片 -->
     <section id="line-guide-card" class="panel hidden" style="text-align:center;">
       <h2 class="gold-title" style="margin:0 0 8px;">請於 LINE 中開啟活動</h2>
       <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.95rem;">
-        為確保每位獅友的賓果卡與領獎資格唯一綁定，請點擊下方按鈕於 LINE App 開啟本頁。
+        為確保每位貴賓的賓果卡與領獎資格唯一綁定，請點擊下方按鈕於 LINE App 開啟本頁。
       </p>
       <div style="display:flex; flex-direction:column; gap:10px;">
         <a id="open-in-line-btn" href="#" class="btn btn-gold">在 LINE 中開啟活動</a>
@@ -57,34 +62,78 @@
       </p>
     </section>
 
-    <!-- 領卡報到表單 -->
+    <!-- 遊戲已結束提醒（未領卡或未鎖定時顯示） -->
+    <section id="round-closed-card" class="panel hidden" style="text-align:center;">
+      <div id="round-closed-banner" class="finished-banner">本輪已開出得獎者，遊戲已圓滿結束</div>
+      <div id="round-closed-winners" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"></div>
+    </section>
+
+    <!-- 第一階段：報到領卡表單 -->
     <section id="claim-section" class="panel hidden">
-      <h1 class="gold-title" style="margin:0 0 6px; font-size:1.4rem;">領取專屬賓果卡</h1>
+      <h1 class="gold-title" style="margin:0 0 6px; font-size:1.38rem;">台北市梅花之友會｜賓果報到</h1>
       <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.9rem;">
-        請填寫您的分會、姓名與桌號（每人每局限領一張，重整不會洗牌）。
+        請填寫您的分會、姓名與桌號，報到後即可自選或電腦隨機產生 25 格賓果號碼。
       </p>
       <form id="claim-form">
         <div class="field">
-          <label for="input-club">分會名稱</label>
-          <input id="input-club" class="input" type="text" required maxlength="40" placeholder="例如：台北第一獅子會" />
+          <label for="input-club">分會／單位名稱</label>
+          <input id="input-club" class="input" type="text" required maxlength="40" placeholder="例如：台北市梅花之友會" />
         </div>
         <div class="field">
-          <label for="input-name">獅友姓名</label>
+          <label for="input-name">貴賓姓名</label>
           <input id="input-name" class="input" type="text" required maxlength="40" placeholder="請輸入您的姓名" />
         </div>
         <div class="field">
           <label for="input-table">桌號</label>
           <input id="input-table" class="input" type="text" required maxlength="20" placeholder="例如：VIP-1 或 8" />
         </div>
-        <button id="claim-submit-btn" type="submit" class="btn btn-gold" style="width:100%;">立即領取 5×5 賓果卡</button>
+        <button id="claim-submit-btn" type="submit" class="btn btn-gold" style="width:100%;">完成報到，進入 25 格選號</button>
       </form>
     </section>
 
-    <!-- 賓果卡主畫面 -->
+    <!-- 第二階段：25 格自選 / 電腦選號 ＋ 勾選鎖定 -->
+    <section id="pick-section" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="panel">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <div>
+            <div class="gold-title" style="font-size:1.15rem;">步驟二：自選 25 個號碼（1–50）</div>
+            <div id="pick-progress-text" style="font-size:0.86rem; color:var(--text-muted);">已選 0 / 25 格（點擊預覽格可取消重選）</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="auto-pick-btn" type="button" class="btn btn-gold btn-sm">🎲 電腦選號</button>
+            <button id="clear-pick-btn" type="button" class="btn btn-navy btn-sm">清空重選</button>
+          </div>
+        </div>
+
+        <!-- 5x5 即時選號預覽格 -->
+        <div id="pick-preview-grid" class="bingo-grid" aria-label="5乘5選號預覽"></div>
+      </div>
+
+      <div class="panel">
+        <div style="font-size:0.88rem; font-weight:700; color:var(--gold-300); margin-bottom:8px;">點選下方號碼加入／取消（共需 25 個不重複號碼）</div>
+        <div id="picker-50" class="picker-50" aria-label="1至50號選號盤"></div>
+      </div>
+
+      <div class="panel">
+        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:800; color:var(--gold-300); margin-bottom:12px;">
+          <input id="confirm-lock-checkbox" type="checkbox" style="width:22px; height:22px; flex-shrink:0;" />
+          <span>我已確認選號完成（鎖定後不可更改）</span>
+        </label>
+        <button id="lock-card-btn" type="button" class="btn btn-gold" style="width:100%;" disabled>確認鎖定 25 格賓果卡</button>
+      </div>
+    </section>
+
+    <!-- 第三階段：已鎖定賓果卡（全程自動亮燈＋自動畫連線） -->
     <section id="card-section" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <!-- 本輪遊戲圓滿結束橫幅 -->
+      <div id="card-finished-banner" class="finished-banner hidden">
+        <div style="font-size:1.12rem;">🏆 本輪已開出 2 位得獎者，遊戲已圓滿結束！</div>
+        <div id="card-finished-winners" style="margin-top:8px; font-size:0.9rem; color:var(--text-main);"></div>
+      </div>
+
       <!-- 聽牌與中獎狀態提示 -->
       <div id="listening-banner" class="listening-banner hidden">
-        🔥 聽牌中！只差 1 格即完成連線！
+        🔥 聽牌中！只差 1 球即達成目標連線！
       </div>
 
       <div id="winner-banner" class="winner-card-banner hidden">
@@ -94,7 +143,7 @@
         <div id="claim-status-text" style="margin-top:8px; font-weight:800; font-size:0.92rem;"></div>
       </div>
 
-      <!-- 最新開球與操作列 -->
+      <!-- 最新開球與全自動對獎狀態 -->
       <div class="panel" style="padding:14px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
           <div>
@@ -105,19 +154,22 @@
             </div>
           </div>
           <div style="text-align:right;">
-            <div id="lines-progress" class="badge">目前連線：0 / 1</div>
+            <div id="lines-progress" class="badge">目前連線：0 / 2</div>
             <div style="margin-top:6px;">
-              <button id="toggle-light-mode" type="button" class="btn btn-navy btn-sm">模式：自動亮燈</button>
+              <span class="badge badge-success" style="font-size:0.78rem;">⚡ 全自動亮燈連線</span>
             </div>
           </div>
         </div>
 
-        <!-- 5x5 賓果盤 -->
-        <div id="bingo-grid" class="bingo-grid" aria-label="5乘5賓果卡"></div>
+        <!-- 5x5 賓果盤 ＋ 自動連線 SVG 疊層 -->
+        <div class="bingo-grid-wrap">
+          <div id="bingo-grid" class="bingo-grid" aria-label="5乘5賓果卡"></div>
+          <svg id="bingo-lines-svg" class="bingo-lines-svg" viewBox="0 0 500 500" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
 
         <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; color:var(--text-muted);">
           <span id="drawn-count-text">已開出 0 / 50 球</span>
-          <span>⭐ 金框格為贊助商幸運格</span>
+          <span>⭐ 金框格為贊助商幸運格（已鎖定）</span>
         </div>
       </div>
 

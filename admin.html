@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>獅子會年會｜四級控場管理後台</title>
+  <title>台北市梅花之友會｜四級控場管理後台</title>
   <link rel="stylesheet" href="css/theme.css" />
 </head>
 <body>
@@ -28,7 +28,7 @@
     <!-- 頂部身分與狀態列 -->
     <header class="panel" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
       <div>
-        <h1 class="gold-title" style="margin:0; font-size:1.45rem;">獅子會年會賓果控場台</h1>
+        <h1 id="admin-brand-title" class="gold-title" style="margin:0; font-size:1.45rem;">台北市梅花之友會 賓果控場台</h1>
         <div id="admin-round-info" style="font-size:0.88rem; color:var(--text-muted);">第 1 輪｜載入中...</div>
       </div>
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -62,7 +62,7 @@
         <div>
           <h2 class="gold-title" style="margin:0 0 8px; font-size:1.2rem;">LINE 帳號登入驗證</h2>
           <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.88rem;">
-            已核准的工作人員或尚未申請權限的獅友，請使用 LINE 登入以自動判定 L1–L4 權限。
+            已核准的工作人員或尚未申請權限的貴賓，請使用 LINE 登入以自動判定 L1–L4 權限。
           </p>
         </div>
         <button id="line-admin-login-btn" type="button" class="btn btn-navy" style="width:100%;">使用 LINE 帳號登入</button>
@@ -81,8 +81,8 @@
           <input id="apply-name" class="input" type="text" required maxlength="40" placeholder="請輸入您的姓名" />
         </div>
         <div class="field">
-          <label for="apply-club">所屬分會</label>
-          <input id="apply-club" class="input" type="text" required maxlength="40" placeholder="例如：台北仁愛分會" />
+          <label for="apply-club">所屬分會／單位</label>
+          <input id="apply-club" class="input" type="text" required maxlength="40" placeholder="例如：台北市梅花之友會" />
         </div>
         <div class="field">
           <label for="apply-role">申請職務</label>
@@ -109,25 +109,30 @@
 
       <!-- 分頁 1：🎲 控場抽球(L1/L2) -->
       <section id="tab-panel-host" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+        <div id="host-finished-banner" class="finished-banner hidden">
+          🏁 本輪已開出足夠得獎者，遊戲已自動結束（FINISHED），抽球已鎖定。請由 L1 總控開啟新一輪。
+        </div>
+
         <div class="admin-grid-2">
           <div class="panel">
             <h2 class="gold-title" style="margin:0 0 12px; font-size:1.2rem;">抽球與現場控場</h2>
-            <div style="display:flex; gap:10px; align-items:center; margin-bottom:14px;">
-              <div style="flex:1;">
+            <div style="display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap;">
+              <div style="min-width:90px;">
                 <div style="font-size:0.82rem; color:var(--text-muted);">最新球號</div>
                 <div id="host-latest-ball" style="font-size:2.6rem; font-weight:900; color:var(--gold-300); line-height:1;">--</div>
               </div>
-              <div style="flex:2; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-                <span id="host-stat-cards" class="badge">參與 0 人</span>
-                <span id="host-stat-listen" class="badge">聽牌 0 人</span>
-                <span id="host-stat-win" class="badge badge-success">中獎 0 人</span>
+              <div style="flex:1; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                <span id="host-stat-cards" class="badge">參與人數 0</span>
+                <span id="host-stat-locked" class="badge badge-success">選號完成人數 0</span>
+                <span id="host-stat-listen" class="badge">聽牌 0</span>
+                <span id="host-stat-win" class="badge badge-success">中獎 0/2</span>
               </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px;">
               <button id="draw-ball-btn" type="button" class="btn btn-gold" style="font-size:1.1rem;">🎱 抽出下一顆金球（1–50）</button>
               <form id="manual-ball-form" style="display:flex; gap:8px;">
                 <input id="manual-ball-input" class="input" type="number" min="1" max="50" required placeholder="實體球補號 1–50" style="flex:1;" />
-                <button type="submit" class="btn btn-navy">手動補號</button>
+                <button id="manual-ball-submit-btn" type="submit" class="btn btn-navy">手動補號</button>
               </form>
               <button id="toggle-qr-btn" type="button" class="btn btn-navy">大螢幕 QR：顯示中（點擊切換）</button>
             </div>
@@ -140,16 +145,17 @@
         </div>
 
         <div class="panel">
-          <h2 class="gold-title" style="margin:0 0 10px; font-size:1.15rem;">本輪參與名單與戰況</h2>
+          <h2 class="gold-title" style="margin:0 0 10px; font-size:1.15rem;">本輪參與名單與選號進度</h2>
           <div class="data-table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>獅友</th>
+                  <th>貴賓</th>
                   <th>分會</th>
                   <th>桌號</th>
+                  <th>選號狀態</th>
                   <th>連線數</th>
-                  <th>狀態</th>
+                  <th>對獎狀態</th>
                 </tr>
               </thead>
               <tbody id="host-cards-tbody"></tbody>
@@ -199,9 +205,15 @@
                 <label for="set-title">活動標題</label>
                 <input id="set-title" class="input" type="text" required maxlength="50" />
               </div>
-              <div class="field">
-                <label for="set-lines">中獎連線數（1–12 條）</label>
-                <input id="set-lines" class="input" type="number" min="1" max="12" required />
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="field">
+                  <label for="set-lines">中獎連線數（1–12 條）</label>
+                  <input id="set-lines" class="input" type="number" min="1" max="12" required />
+                </div>
+                <div class="field">
+                  <label for="set-max-winners">得獎名額上限（預設 2）</label>
+                  <input id="set-max-winners" class="input" type="number" min="1" max="50" required />
+                </div>
               </div>
               <div class="field">
                 <label>5 組贊助商名稱（同時顯示於幸運格與跑馬燈）</label>

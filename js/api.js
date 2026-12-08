@@ -70,6 +70,7 @@ export async function fetchPublicCurrentRound() {
     "title",
     "status",
     "required_lines",
+    "max_winners",
     "drawn_numbers",
     "last_drawn_number",
     "last_drawn_at",
@@ -77,6 +78,7 @@ export async function fetchPublicCurrentRound() {
     "show_qr",
     "block_staff_cards",
     "total_cards",
+    "locked_cards",
     "listening_count",
     "winners_feed",
   ].join(",");

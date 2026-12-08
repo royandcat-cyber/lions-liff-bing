@@ -1,6 +1,6 @@
 import { evaluateGrid } from "./bingo-utils.js";
 
-const STORAGE_KEY = "lions_bingo_mock_v1";
+const STORAGE_KEY = "lions_bingo_mock_v2";
 const ROLE_KEY = "lions_bingo_mock_role_v1";
 const PLAYER_KEY = "lions_bingo_mock_player_v1";
 const CHANNEL_NAME = "lions_bingo_mock_channel";
@@ -14,18 +14,13 @@ const MOCK_AVATAR_SVG = (label, bg) =>
       `</svg>`,
   );
 
-function makeSeedGrid(topRow) {
-  const used = new Set(topRow);
+function makeSeedGrid25(firstTen) {
+  const used = new Set(firstTen);
   const rest = [];
   for (let n = 1; n <= 50; n++) {
     if (!used.has(n)) rest.push(n);
   }
-  const grid = [...topRow];
-  let idx = 0;
-  for (let i = 5; i < 25; i++) {
-    grid.push(i === 12 ? 0 : rest[idx++]);
-  }
-  return grid;
+  return [...firstTen, ...rest.slice(0, 15)];
 }
 
 function createInitialState() {
@@ -37,16 +32,21 @@ function createInitialState() {
     "光明企業贊助",
     "博愛公益基金",
   ];
-  const card1Grid = makeSeedGrid([1, 2, 3, 4, 5]);
-  const card2Grid = makeSeedGrid([1, 2, 3, 4, 5]);
+
+  // 25 格無 FREE：
+  // 種子卡 1：前兩排為 1..10 -> 抽滿 1..10 即達 2 條線（第 1 位中獎）
+  // 種子卡 2：前兩排為 1..9 與 11 -> 抽到 11 達 2 條線（第 2 位中獎，觸發 FINISHED）
+  const card1Grid = makeSeedGrid25([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const card2Grid = makeSeedGrid25([1, 2, 3, 4, 5, 6, 7, 8, 9, 11]);
 
   return {
     round: {
       id: roundId,
       round_no: 1,
-      title: "獅子會年會榮耀賓果（單機模擬）",
+      title: "台北市梅花之友會",
       status: "waiting",
-      required_lines: 1,
+      required_lines: 2,
+      max_winners: 2,
       drawn_numbers: [],
       last_drawn_number: null,
       last_drawn_at: null,
@@ -54,6 +54,7 @@ function createInitialState() {
       show_qr: true,
       block_staff_cards: false,
       total_cards: 2,
+      locked_cards: 2,
       listening_count: 0,
       winners_feed: [],
       is_current: true,
@@ -68,10 +69,12 @@ function createInitialState() {
         table_no: "VIP-1",
         avatar_url: MOCK_AVATAR_SVG("陳", "#1e3a8a"),
         grid: card1Grid,
+        is_locked: true,
+        locked_at: new Date().toISOString(),
         sponsor_cells: [
           { index: 1, sponsor: sponsors[0] },
           { index: 7, sponsor: sponsors[1] },
-          { index: 13, sponsor: sponsors[2] },
+          { index: 12, sponsor: sponsors[2] },
           { index: 17, sponsor: sponsors[3] },
           { index: 22, sponsor: sponsors[4] },
         ],
@@ -89,6 +92,8 @@ function createInitialState() {
         table_no: "A3",
         avatar_url: MOCK_AVATAR_SVG("林", "#7c2d12"),
         grid: card2Grid,
+        is_locked: true,
+        locked_at: new Date().toISOString(),
         sponsor_cells: [
           { index: 2, sponsor: sponsors[0] },
           { index: 6, sponsor: sponsors[1] },
@@ -108,7 +113,7 @@ function createInitialState() {
         id: "mock-admin-1",
         line_user_id: "mock-super-line",
         display_name: "張總監（預設總控）",
-        club_name: "區總監辦公室",
+        club_name: "台北市梅花之友會",
         avatar_url: MOCK_AVATAR_SVG("張", "#14532d"),
         role: "SUPER_ADMIN",
         requested_role: null,
@@ -198,13 +203,9 @@ export function getMockPlayerProfile() {
   }
   return {
     lineUserId: "mock-player-me",
-    name: "李測試獅友",
+    name: "李測試賓客",
     picture: MOCK_AVATAR_SVG("李", "#0f4c81"),
   };
-}
-
-export function setMockPlayerProfile(profile) {
-  localStorage.setItem(PLAYER_KEY, JSON.stringify(profile));
 }
 
 function getMockActor() {
@@ -240,12 +241,29 @@ function appendLog(state, actor, action, target = "", details = {}) {
   });
 }
 
+function generateSponsorCells(sponsors) {
+  const all = Array.from({ length: 25 }, (_, i) => i);
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  return all.slice(0, 5).map((idx, i) => ({
+    index: idx,
+    sponsor: sponsors[i] || `贊助商 ${i + 1}`,
+  }));
+}
+
 function reevalMockRound(state, ballForNewWinners) {
   const drawnSet = new Set(state.round.drawn_numbers);
   let listeningCount = 0;
+  let lockedCount = 0;
   const newWinners = [];
 
   for (const card of state.cards) {
+    if (!card.is_locked || !Array.isArray(card.grid) || card.grid.length !== 25) {
+      continue;
+    }
+    lockedCount += 1;
     const ev = evaluateGrid(card.grid, drawnSet, state.round.required_lines);
     card.lines_completed = ev.linesCompleted;
     card.is_listening = ev.isListening && !ev.isWinner;
@@ -280,7 +298,16 @@ function reevalMockRound(state, ballForNewWinners) {
   }
 
   state.round.total_cards = state.cards.length;
+  state.round.locked_cards = lockedCount;
   state.round.listening_count = listeningCount;
+
+  const maxWinners = state.round.max_winners || 2;
+  if (state.winners.length >= maxWinners) {
+    state.round.status = "FINISHED";
+  } else if (state.round.drawn_numbers.length > 0) {
+    state.round.status = "active";
+  }
+
   state.round.winners_feed = state.winners.map((w) => ({
     id: w.id,
     display_name: w.display_name,
@@ -293,29 +320,6 @@ function reevalMockRound(state, ballForNewWinners) {
     won_at: w.won_at,
   }));
   return newWinners;
-}
-
-function generateRandomCard(sponsors) {
-  const pool = Array.from({ length: 50 }, (_, i) => i + 1);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const picked = pool.slice(0, 24);
-  const grid = [];
-  let p = 0;
-  for (let i = 0; i < 25; i++) grid.push(i === 12 ? 0 : picked[p++]);
-
-  const nonCenter = Array.from({ length: 25 }, (_, i) => i).filter((i) => i !== 12);
-  for (let i = nonCenter.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [nonCenter[i], nonCenter[j]] = [nonCenter[j], nonCenter[i]];
-  }
-  const sponsorCells = nonCenter.slice(0, 5).map((idx, i) => ({
-    index: idx,
-    sponsor: sponsors[i] || `贊助商 ${i + 1}`,
-  }));
-  return { grid, sponsorCells };
 }
 
 function requireMockRole(actor, allowed) {
@@ -352,15 +356,19 @@ export async function mockCallGateway(action, body = {}) {
   }
 
   if (action === "claim_card") {
-    if (state.round.status === "ended") {
-      throw new Error("本局已結束，請等候下一局開始");
+    if (state.round.status === "FINISHED" || state.round.status === "ended") {
+      throw new Error("本輪遊戲已圓滿結束，請等候下一輪開始");
     }
     const myRole = getMockRole();
     if (state.round.block_staff_cards && ["SUPER_ADMIN", "HOST", "STAFF"].includes(myRole)) {
-      throw new Error("本輪已開啟「禁止工作人員領卡」，工作人員無法領取賓果卡");
+      throw new Error("本輪已開啟「禁止工作人員領卡」，工作人員無法參與抽獎");
     }
     const existing = state.cards.find((c) => c.line_user_id === playerProfile.lineUserId);
     if (existing) return { round: state.round, card: existing, alreadyClaimed: true };
+
+    if (state.round.drawn_numbers.length > 0) {
+      throw new Error("本輪已開始抽球，無法再新領卡選號");
+    }
 
     const clubName = String(body.club_name || "").trim();
     const displayName = String(body.display_name || "").trim();
@@ -369,7 +377,6 @@ export async function mockCallGateway(action, body = {}) {
       throw new Error("請完整填寫分會、姓名與桌號");
     }
 
-    const { grid, sponsorCells } = generateRandomCard(state.round.sponsors);
     const card = {
       id: `mock-card-${Date.now()}`,
       round_id: state.round.id,
@@ -378,18 +385,48 @@ export async function mockCallGateway(action, body = {}) {
       club_name: clubName,
       table_no: tableNo,
       avatar_url: playerProfile.picture,
-      grid,
-      sponsor_cells: sponsorCells,
+      grid: [],
+      is_locked: false,
+      locked_at: null,
+      sponsor_cells: generateSponsorCells(state.round.sponsors),
       lines_completed: 0,
       is_listening: false,
       is_winner: false,
       created_at: new Date().toISOString(),
     };
     state.cards.push(card);
-    reevalMockRound(state, state.round.last_drawn_number);
+    state.round.total_cards = state.cards.length;
     appendLog(state, { ...actor, displayName }, "CLAIM_CARD", `${clubName} / ${tableNo}桌`);
     saveState(state);
     return { round: state.round, card, alreadyClaimed: false };
+  }
+
+  if (action === "lock_card") {
+    if (state.round.status === "FINISHED" || state.round.status === "ended") {
+      throw new Error("本輪遊戲已圓滿結束，無法修改或鎖定號碼");
+    }
+    if (state.round.drawn_numbers.length > 0) {
+      throw new Error("本輪已開始抽球，嚴禁再修改或鎖定號碼");
+    }
+    if (!body.confirmed) {
+      throw new Error("請勾選「我已確認選號完成（鎖定後不可更改）」");
+    }
+    const card = state.cards.find((c) => c.line_user_id === playerProfile.lineUserId);
+    if (!card) throw new Error("尚未完成報到領卡");
+    if (card.is_locked) throw new Error("您的選號已完成鎖定，不可再更改");
+
+    const grid = Array.isArray(body.grid) ? body.grid.map(Number) : [];
+    if (grid.length !== 25 || new Set(grid).size !== 25 || grid.some((n) => !Number.isInteger(n) || n < 1 || n > 50)) {
+      throw new Error("必須選滿 25 個 1–50 不重複整數");
+    }
+
+    card.grid = grid;
+    card.is_locked = true;
+    card.locked_at = new Date().toISOString();
+    reevalMockRound(state, state.round.last_drawn_number);
+    appendLog(state, { ...actor, displayName: card.display_name }, "LOCK_CARD", `${card.club_name} / ${card.table_no}桌`);
+    saveState(state);
+    return { round: state.round, card };
   }
 
   if (action === "apply_staff") {
@@ -459,7 +496,9 @@ export async function mockCallGateway(action, body = {}) {
 
   if (action === "draw_ball" || action === "manual_ball") {
     requireMockRole(actor, ["SUPER_ADMIN", "HOST"]);
-    if (state.round.status === "ended") throw new Error("本局已結束，請先開新局");
+    if (state.round.status === "FINISHED" || state.round.status === "ended") {
+      throw new Error("本輪已開出足夠得獎者，遊戲已結束，請先開啟新一輪");
+    }
 
     let ball;
     if (action === "manual_ball") {
@@ -487,6 +526,7 @@ export async function mockCallGateway(action, body = {}) {
     const newWinners = reevalMockRound(state, ball);
     appendLog(state, actor, action === "draw_ball" ? "DRAW_BALL" : "MANUAL_BALL", String(ball), {
       new_winners_count: newWinners.length,
+      round_status: state.round.status,
     });
     saveState(state);
     return { ball, round: state.round, new_winners: newWinners, pushStatus: { skipped: true, sent: 0 } };
@@ -544,19 +584,24 @@ export async function mockCallGateway(action, body = {}) {
   if (action === "update_settings") {
     requireMockRole(actor, ["SUPER_ADMIN"]);
     const lines = Number(body.required_lines);
+    const maxWinners = body.max_winners !== undefined ? Number(body.max_winners) : (state.round.max_winners || 2);
     const sponsors = (body.sponsors || []).map((s) => String(s || "").trim()).filter(Boolean);
     if (!Number.isInteger(lines) || lines < 1 || lines > 12) {
       throw new Error("連線數必須為 1 到 12");
+    }
+    if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > 50) {
+      throw new Error("得獎名額上限必須為 1 到 50");
     }
     if (sponsors.length !== 5) {
       throw new Error("必須填寫剛好 5 組贊助商名稱");
     }
     state.round.required_lines = lines;
+    state.round.max_winners = maxWinners;
     state.round.sponsors = sponsors;
     state.round.block_staff_cards = Boolean(body.block_staff_cards);
     state.round.title = String(body.title || state.round.title).trim() || state.round.title;
     reevalMockRound(state, state.round.last_drawn_number);
-    appendLog(state, actor, "UPDATE_SETTINGS", `連線=${lines}`, {
+    appendLog(state, actor, "UPDATE_SETTINGS", `連線=${lines}/名額=${maxWinners}`, {
       block_staff_cards: state.round.block_staff_cards,
     });
     saveState(state);
@@ -583,6 +628,7 @@ export async function mockCallGateway(action, body = {}) {
       last_drawn_at: null,
       show_qr: true,
       total_cards: 0,
+      locked_cards: 0,
       listening_count: 0,
       winners_feed: [],
     };

@@ -1,4 +1,5 @@
 import {
+  BINGO_LINES,
   el,
   evaluateGrid,
   isMockMode,
@@ -27,8 +28,7 @@ const state = {
   card: null,
   winner: null,
   staffBlocked: false,
-  autoLight: true,
-  manualLitSet: new Set(),
+  draftNumbers: [],
   wasListening: false,
   lastDrawnCount: -1,
   pollTimer: null,
@@ -37,6 +37,7 @@ const state = {
 const els = {
   mockBar: document.getElementById("mock-bar"),
   mockRoleSelect: document.getElementById("mock-role-select"),
+  eventBrandTitle: document.getElementById("event-brand-title"),
   avatarSlot: document.getElementById("avatar-slot"),
   userName: document.getElementById("user-name"),
   roundMeta: document.getElementById("round-meta"),
@@ -45,13 +46,26 @@ const els = {
   openInLineBtn: document.getElementById("open-in-line-btn"),
   lineWebLoginBtn: document.getElementById("line-web-login-btn"),
   staffBlockedCard: document.getElementById("staff-blocked-card"),
+  roundClosedCard: document.getElementById("round-closed-card"),
+  roundClosedBanner: document.getElementById("round-closed-banner"),
+  roundClosedWinners: document.getElementById("round-closed-winners"),
   claimSection: document.getElementById("claim-section"),
   claimForm: document.getElementById("claim-form"),
   inputClub: document.getElementById("input-club"),
   inputName: document.getElementById("input-name"),
   inputTable: document.getElementById("input-table"),
   claimSubmitBtn: document.getElementById("claim-submit-btn"),
+  pickSection: document.getElementById("pick-section"),
+  pickProgressText: document.getElementById("pick-progress-text"),
+  autoPickBtn: document.getElementById("auto-pick-btn"),
+  clearPickBtn: document.getElementById("clear-pick-btn"),
+  pickPreviewGrid: document.getElementById("pick-preview-grid"),
+  picker50: document.getElementById("picker-50"),
+  confirmLockCheckbox: document.getElementById("confirm-lock-checkbox"),
+  lockCardBtn: document.getElementById("lock-card-btn"),
   cardSection: document.getElementById("card-section"),
+  cardFinishedBanner: document.getElementById("card-finished-banner"),
+  cardFinishedWinners: document.getElementById("card-finished-winners"),
   listeningBanner: document.getElementById("listening-banner"),
   winnerBanner: document.getElementById("winner-banner"),
   claimCodeText: document.getElementById("claim-code-text"),
@@ -59,58 +73,239 @@ const els = {
   latestBall: document.getElementById("latest-ball"),
   cardOwnerTag: document.getElementById("card-owner-tag"),
   linesProgress: document.getElementById("lines-progress"),
-  toggleLightMode: document.getElementById("toggle-light-mode"),
   bingoGrid: document.getElementById("bingo-grid"),
+  bingoLinesSvg: document.getElementById("bingo-lines-svg"),
   drawnCountText: document.getElementById("drawn-count-text"),
   drawnHistory: document.getElementById("drawn-history"),
 };
 
-function manualStorageKey() {
-  return state.card ? `lions_bingo_manual_${state.card.round_id}_${state.card.id}` : "";
+function draftStorageKey() {
+  return state.card ? `lions_bingo_draft_${state.card.round_id}_${state.card.id}` : "";
 }
 
-function loadManualLit() {
-  state.manualLitSet.clear();
-  const key = manualStorageKey();
-  if (!key) return;
+function loadDraftNumbers() {
+  const key = draftStorageKey();
+  if (!key) {
+    state.draftNumbers = [];
+    return;
+  }
   try {
     const arr = JSON.parse(localStorage.getItem(key) || "[]");
-    if (Array.isArray(arr)) arr.forEach((n) => state.manualLitSet.add(Number(n)));
+    if (Array.isArray(arr)) {
+      const unique = [];
+      const seen = new Set();
+      for (const x of arr) {
+        const n = Number(x);
+        if (Number.isInteger(n) && n >= 1 && n <= 50 && !seen.has(n)) {
+          seen.add(n);
+          unique.push(n);
+        }
+      }
+      state.draftNumbers = unique.slice(0, 25);
+      return;
+    }
   } catch {
     // ignore
   }
+  state.draftNumbers = [];
 }
 
-function saveManualLit() {
-  const key = manualStorageKey();
+function saveDraftNumbers() {
+  const key = draftStorageKey();
   if (!key) return;
-  localStorage.setItem(key, JSON.stringify([...state.manualLitSet]));
+  localStorage.setItem(key, JSON.stringify(state.draftNumbers));
+}
+
+function isRoundFinished(round) {
+  return round?.status === "FINISHED" || round?.status === "ended";
 }
 
 function renderProfile() {
+  const brand = state.round?.title || cfg.EVENT_TITLE || "台北市梅花之友會";
+  els.eventBrandTitle.textContent = brand;
+  document.title = `${brand}｜數位桌次賓果`;
+
   if (!state.profile) return;
   const avatar = safeAvatarNode(state.profile.picture, state.profile.name);
   els.avatarSlot.replaceWith(avatar);
   avatar.id = "avatar-slot";
   els.avatarSlot = avatar;
 
-  els.userName.textContent = state.profile.name || "獅友";
+  els.userName.textContent = state.profile.name || "貴賓";
   els.roleBadge.textContent = roleLabel(state.role);
   if (state.round) {
-    els.roundMeta.textContent = `第 ${state.round.round_no} 輪｜目標 ${state.round.required_lines} 條線`;
+    els.roundMeta.textContent =
+      `第 ${state.round.round_no} 輪｜目標 ${state.round.required_lines} 條線｜名額 ${state.round.max_winners || 2} 位`;
   }
+}
+
+function renderPickStage() {
+  els.pickSection.classList.remove("hidden");
+  const count = state.draftNumbers.length;
+  els.pickProgressText.textContent = `已選 ${count} / 25 格（點擊預覽格或下方號碼可取消）`;
+
+  const sponsorMap = new Map(
+    (state.card?.sponsor_cells || []).map((s) => [Number(s.index), String(s.sponsor)]),
+  );
+
+  // 5x5 選號預覽格
+  const prevFrag = document.createDocumentFragment();
+  for (let i = 0; i < 25; i++) {
+    const val = state.draftNumbers[i];
+    const sponsorName = sponsorMap.get(i);
+    const cls = ["bingo-cell", "is-pickable"];
+    if (!val) cls.push("is-empty-slot");
+    else cls.push("is-lit");
+    if (sponsorName) cls.push("is-sponsor");
+
+    const cell = el("button", {
+      type: "button",
+      class: cls.join(" "),
+      "aria-label": val ? `第${i + 1}格號碼${val}，點擊取消` : `第${i + 1}格尚未選號`,
+      onClick: () => {
+        if (!val) return;
+        state.draftNumbers = state.draftNumbers.filter((n) => n !== val);
+        saveDraftNumbers();
+        renderPickStage();
+      },
+    });
+
+    cell.appendChild(
+      el("span", {
+        class: "cell-num",
+        style: val ? "" : "font-size:0.95rem; color:var(--text-muted);",
+        text: val ? String(val) : `#${i + 1}`,
+      }),
+    );
+    if (sponsorName) {
+      cell.appendChild(el("span", { class: "sponsor-tag", text: sponsorName }));
+    }
+    prevFrag.appendChild(cell);
+  }
+  els.pickPreviewGrid.replaceChildren(prevFrag);
+
+  // 1-50 選號盤
+  const pickedSet = new Set(state.draftNumbers);
+  const pFrag = document.createDocumentFragment();
+  for (let n = 1; n <= 50; n++) {
+    const isPicked = pickedSet.has(n);
+    const btn = el("button", {
+      type: "button",
+      class: `picker-num${isPicked ? " is-picked" : ""}`,
+      text: String(n),
+      onClick: () => {
+        if (isPicked) {
+          state.draftNumbers = state.draftNumbers.filter((x) => x !== n);
+        } else {
+          if (state.draftNumbers.length >= 25) {
+            showToast("已選滿 25 格！請先取消任一號碼或直接勾選鎖定", "error");
+            return;
+          }
+          state.draftNumbers = [...state.draftNumbers, n];
+        }
+        saveDraftNumbers();
+        renderPickStage();
+      },
+    });
+    pFrag.appendChild(btn);
+  }
+  els.picker50.replaceChildren(pFrag);
+
+  // 勾選確認鎖定按鈕狀態
+  if (count < 25) {
+    els.confirmLockCheckbox.checked = false;
+  }
+  els.confirmLockCheckbox.disabled = count !== 25;
+  els.lockCardBtn.disabled = !(count === 25 && els.confirmLockCheckbox.checked);
+}
+
+function renderWinningLinesSvg(completedLines) {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const frag = document.createDocumentFragment();
+  for (const lineIdx of completedLines) {
+    const line = BINGO_LINES[lineIdx];
+    if (!line) continue;
+    const startIdx = line[0];
+    const endIdx = line[4];
+    const x1 = (startIdx % 5) * 100 + 50;
+    const y1 = Math.floor(startIdx / 5) * 100 + 50;
+    const x2 = (endIdx % 5) * 100 + 50;
+    const y2 = Math.floor(endIdx / 5) * 100 + 50;
+
+    const glow = document.createElementNS(svgNS, "line");
+    glow.setAttribute("x1", String(x1));
+    glow.setAttribute("y1", String(y1));
+    glow.setAttribute("x2", String(x2));
+    glow.setAttribute("y2", String(y2));
+    glow.setAttribute("stroke", "#fde047");
+    glow.setAttribute("stroke-width", "12");
+    glow.setAttribute("stroke-linecap", "round");
+    glow.setAttribute("opacity", "0.85");
+    frag.appendChild(glow);
+
+    const core = document.createElementNS(svgNS, "line");
+    core.setAttribute("x1", String(x1));
+    core.setAttribute("y1", String(y1));
+    core.setAttribute("x2", String(x2));
+    core.setAttribute("y2", String(y2));
+    core.setAttribute("stroke", "#ffffff");
+    core.setAttribute("stroke-width", "4");
+    core.setAttribute("stroke-linecap", "round");
+    core.setAttribute("opacity", "0.95");
+    frag.appendChild(core);
+  }
+  els.bingoLinesSvg.replaceChildren(frag);
+}
+
+function renderWinnersSummaryInto(container, round) {
+  const feed = Array.isArray(round?.winners_feed) ? round.winners_feed : [];
+  if (feed.length === 0) {
+    container.replaceChildren();
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  feed.forEach((w, idx) => {
+    frag.appendChild(
+      el("div", {
+        class: "badge",
+        style: "justify-content:center; width:100%; padding:6px 10px;",
+        text: `🏆 第 ${idx + 1} 位得獎：${w.display_name}（${w.club_name} · ${w.table_no}桌）`,
+      }),
+    );
+  });
+  container.replaceChildren(frag);
 }
 
 function renderMainView() {
   renderProfile();
 
   els.staffBlockedCard.classList.add("hidden");
+  els.roundClosedCard.classList.add("hidden");
   els.claimSection.classList.add("hidden");
+  els.pickSection.classList.add("hidden");
   els.cardSection.classList.add("hidden");
 
+  const round = state.round;
+  const finished = isRoundFinished(round);
+  const drawn = Array.isArray(round?.drawn_numbers) ? round.drawn_numbers : [];
+
+  // 尚未領卡
   if (!state.card) {
     if (state.staffBlocked) {
       els.staffBlockedCard.classList.remove("hidden");
+      return;
+    }
+    if (finished) {
+      els.roundClosedCard.classList.remove("hidden");
+      els.roundClosedBanner.textContent =
+        `🏆 本輪已開出 ${(round?.winners_feed || []).length} 位得獎者，遊戲已圓滿結束！`;
+      renderWinnersSummaryInto(els.roundClosedWinners, round);
+      return;
+    }
+    if (drawn.length > 0) {
+      els.roundClosedCard.classList.remove("hidden");
+      els.roundClosedBanner.textContent = "🎱 本輪已開始抽球，無法再新領卡選號，請等候下一輪。";
+      els.roundClosedWinners.replaceChildren();
       return;
     }
     els.claimSection.classList.remove("hidden");
@@ -120,25 +315,46 @@ function renderMainView() {
     return;
   }
 
-  els.cardSection.classList.remove("hidden");
-  const round = state.round;
-  const drawn = Array.isArray(round?.drawn_numbers) ? round.drawn_numbers : [];
-  const drawnSet = new Set(drawn);
-  const officialEval = evaluateGrid(state.card.grid, drawnSet, round?.required_lines || 1);
+  // 已報到但尚未勾選鎖定 25 格
+  if (!state.card.is_locked) {
+    if (finished || drawn.length > 0) {
+      els.roundClosedCard.classList.remove("hidden");
+      els.roundClosedBanner.textContent = finished
+        ? "🏆 本輪遊戲已圓滿結束（您的卡片未於開球前完成鎖定）。"
+        : "🎱 本輪已開始抽球，未鎖定之號碼無法再修改或參與本輪對獎。";
+      renderWinnersSummaryInto(els.roundClosedWinners, round);
+      return;
+    }
+    renderPickStage();
+    return;
+  }
 
-  const activeLitSet = state.autoLight ? drawnSet : state.manualLitSet;
+  // 已鎖定：開獎自動亮燈＋自動畫出連線
+  els.cardSection.classList.remove("hidden");
+  const drawnSet = new Set(drawn);
+  const reqLines = round?.required_lines || 2;
+  const officialEval = evaluateGrid(state.card.grid, drawnSet, reqLines);
+
   const sponsorMap = new Map(
     (state.card.sponsor_cells || []).map((s) => [Number(s.index), String(s.sponsor)]),
   );
 
   els.latestBall.textContent = round?.last_drawn_number ?? "--";
   els.cardOwnerTag.textContent = `${state.card.club_name} · ${state.card.table_no}桌`;
-  els.linesProgress.textContent = `目前連線：${officialEval.linesCompleted} / ${round?.required_lines || 1}`;
+  els.linesProgress.textContent = `目前連線：${officialEval.linesCompleted} / ${reqLines}`;
   els.drawnCountText.textContent = `已開出 ${drawn.length} / 50 球`;
-  els.toggleLightMode.textContent = state.autoLight ? "模式：自動亮燈" : "模式：手動亮燈";
 
-  // 聽牌提示與震動
-  if (officialEval.isListening && !officialEval.isWinner) {
+  if (finished) {
+    els.cardFinishedBanner.classList.remove("hidden");
+    const winCount = (round?.winners_feed || []).length;
+    els.cardFinishedBanner.firstElementChild.textContent =
+      `🏆 本輪已開出 ${winCount} 位得獎者，遊戲已圓滿結束！`;
+    renderWinnersSummaryInto(els.cardFinishedWinners, round);
+  } else {
+    els.cardFinishedBanner.classList.add("hidden");
+  }
+
+  if (!finished && officialEval.isListening && !officialEval.isWinner) {
     els.listeningBanner.classList.remove("hidden");
     if (!state.wasListening && navigator.vibrate) {
       navigator.vibrate([120, 60, 120]);
@@ -149,7 +365,6 @@ function renderMainView() {
     state.wasListening = false;
   }
 
-  // 中獎核銷碼橫幅
   if (officialEval.isWinner && state.winner) {
     els.winnerBanner.classList.remove("hidden");
     els.claimCodeText.textContent = state.winner.claim_code || "產生中...";
@@ -160,44 +375,33 @@ function renderMainView() {
     els.winnerBanner.classList.add("hidden");
   }
 
-  // 5x5 賓果格渲染（純 DOM 操作防 XSS）
+  // 25 格全自動亮燈渲染（無 FREE 格，字體 >= 22px）
   const frag = document.createDocumentFragment();
   state.card.grid.forEach((num, idx) => {
-    const isFree = num === 0;
-    const isLit = isFree || activeLitSet.has(num);
-    const isLatest = !isFree && num === round?.last_drawn_number;
+    const isLit = drawnSet.has(num);
+    const isLatest = num === round?.last_drawn_number;
     const isLineWin = officialEval.winningCells.has(idx) && isLit;
     const sponsorName = sponsorMap.get(idx);
 
     const classes = ["bingo-cell"];
-    if (isFree) classes.push("is-free");
     if (isLit) classes.push("is-lit");
     if (isLatest) classes.push("is-latest");
     if (isLineWin) classes.push("is-line-win");
     if (sponsorName) classes.push("is-sponsor");
 
-    const cell = el("button", {
-      type: "button",
+    const cell = el("div", {
       class: classes.join(" "),
-      "aria-label": isFree ? "中央免費格 FREE" : `號碼 ${num}${sponsorName ? ` 贊助商 ${sponsorName}` : ""}`,
-      onClick: () => {
-        if (isFree || state.autoLight) return;
-        if (state.manualLitSet.has(num)) state.manualLitSet.delete(num);
-        else state.manualLitSet.add(num);
-        saveManualLit();
-        renderMainView();
-      },
+      "aria-label": `號碼 ${num}${isLit ? " 已開出" : ""}${sponsorName ? ` 贊助商 ${sponsorName}` : ""}`,
     });
-
-    cell.appendChild(el("span", { class: "cell-num", text: isFree ? "FREE" : String(num) }));
+    cell.appendChild(el("span", { class: "cell-num", text: String(num) }));
     if (sponsorName) {
       cell.appendChild(el("span", { class: "sponsor-tag", text: sponsorName }));
     }
     frag.appendChild(cell);
   });
   els.bingoGrid.replaceChildren(frag);
+  renderWinningLinesSvg(officialEval.completedLines);
 
-  // 已開球紀錄
   if (drawn.length === 0) {
     els.drawnHistory.textContent = "尚無開球";
   } else {
@@ -225,8 +429,8 @@ async function syncPlayerFullStatus() {
   state.winner = res.winner;
   state.staffBlocked = res.staffBlocked;
   state.lastDrawnCount = (res.round?.drawn_numbers || []).length;
-  if (state.card && state.card.id !== prevCardId) {
-    loadManualLit();
+  if (state.card && !state.card.is_locked && state.card.id !== prevCardId) {
+    loadDraftNumbers();
   }
   renderMainView();
 }
@@ -242,6 +446,7 @@ async function pollRoundLightly() {
     const drawnChanged = newCount !== state.lastDrawnCount;
     const settingsChanged = state.round && (
       publicRound.required_lines !== state.round.required_lines ||
+      publicRound.max_winners !== state.round.max_winners ||
       publicRound.block_staff_cards !== state.round.block_staff_cards ||
       publicRound.status !== state.round.status
     );
@@ -254,7 +459,7 @@ async function pollRoundLightly() {
       return;
     }
 
-    if (state.card && drawnChanged) {
+    if (state.card?.is_locked && drawnChanged) {
       const ev = evaluateGrid(
         state.card.grid,
         new Set(publicRound.drawn_numbers || []),
@@ -340,9 +545,9 @@ els.claimForm.addEventListener("submit", async (e) => {
     );
     state.round = res.round;
     state.card = res.card;
-    loadManualLit();
+    if (!state.card.is_locked) loadDraftNumbers();
     renderMainView();
-    showToast(res.alreadyClaimed ? "已載入您本輪的賓果卡" : "領卡成功！祝您賓果連連！", "success");
+    showToast(res.alreadyClaimed ? "已載入您的賓果卡" : "報到完成！請自選或電腦選取 25 個號碼", "success");
   } catch (err) {
     showToast(err.message, "error");
   } finally {
@@ -350,9 +555,59 @@ els.claimForm.addEventListener("submit", async (e) => {
   }
 });
 
-els.toggleLightMode.addEventListener("click", () => {
-  state.autoLight = !state.autoLight;
-  renderMainView();
+els.autoPickBtn.addEventListener("click", () => {
+  const pool = Array.from({ length: 50 }, (_, i) => i + 1);
+  // 若已選滿 25 格則重抽整副 25 格；若未滿則自動補滿剩餘格數
+  const base = state.draftNumbers.length >= 25 ? [] : [...state.draftNumbers];
+  const used = new Set(base);
+  const avail = pool.filter((n) => !used.has(n));
+  for (let i = avail.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [avail[i], avail[j]] = [avail[j], avail[i]];
+  }
+  const need = 25 - base.length;
+  state.draftNumbers = [...base, ...avail.slice(0, need)];
+  saveDraftNumbers();
+  renderPickStage();
+});
+
+els.clearPickBtn.addEventListener("click", () => {
+  state.draftNumbers = [];
+  els.confirmLockCheckbox.checked = false;
+  saveDraftNumbers();
+  renderPickStage();
+});
+
+els.confirmLockCheckbox.addEventListener("change", () => {
+  els.lockCardBtn.disabled = !(
+    state.draftNumbers.length === 25 && els.confirmLockCheckbox.checked
+  );
+});
+
+els.lockCardBtn.addEventListener("click", async () => {
+  if (state.draftNumbers.length !== 25 || !els.confirmLockCheckbox.checked) {
+    showToast("請選滿 25 格並勾選確認鎖定", "error");
+    return;
+  }
+  els.lockCardBtn.disabled = true;
+  try {
+    const res = await callGateway(
+      "lock_card",
+      {
+        grid: state.draftNumbers,
+        confirmed: true,
+      },
+      { idToken: state.idToken },
+    );
+    state.round = res.round;
+    state.card = res.card;
+    localStorage.removeItem(draftStorageKey());
+    renderMainView();
+    showToast("選號已鎖定！準備迎接開獎！", "success");
+  } catch (err) {
+    showToast(err.message, "error");
+    els.lockCardBtn.disabled = false;
+  }
 });
 
 initApp();

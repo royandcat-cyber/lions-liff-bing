@@ -127,8 +127,9 @@ export async function handleAdminAction(
     const [{ data: cards }, { data: winners }] = await Promise.all([
       supabase
         .from("lions_bingo_cards")
-        .select("id, display_name, club_name, table_no, avatar_url, lines_completed, is_listening, is_winner, created_at")
+        .select("id, display_name, club_name, table_no, avatar_url, is_locked, lines_completed, is_listening, is_winner, created_at")
         .eq("round_id", round.id)
+        .order("is_locked", { ascending: false })
         .order("lines_completed", { ascending: false })
         .order("created_at", { ascending: true }),
       supabase
@@ -163,7 +164,9 @@ export async function handleAdminAction(
       const msg = error.message || "";
       if (msg.includes("ALL_BALLS_DRAWN")) throw new HttpError(400, "1–50 號球已全部抽完");
       if (msg.includes("DUPLICATE_BALL")) throw new HttpError(400, `球號 ${pBall} 已經開出過了`);
-      if (msg.includes("ROUND_ENDED")) throw new HttpError(400, "本局已結束，請先開新局");
+      if (msg.includes("ROUND_FINISHED") || msg.includes("ROUND_ENDED")) {
+        throw new HttpError(400, "本輪已開出足夠得獎者，遊戲已結束，請先開啟新一輪");
+      }
       throw new HttpError(500, `抽球處理失敗：${msg}`);
     }
 
@@ -355,6 +358,7 @@ export async function handleAdminAction(
   if (action === "update_settings") {
     requireRole(actor, ["SUPER_ADMIN"]);
     const requiredLines = Number(body.required_lines);
+    const maxWinners = body.max_winners !== undefined ? Number(body.max_winners) : (round.max_winners || 2);
     const blockStaffCards = Boolean(body.block_staff_cards);
     const title = String(body.title || round.title).trim().slice(0, 50) || round.title;
     const rawSponsors = Array.isArray(body.sponsors) ? body.sponsors : [];
@@ -362,6 +366,9 @@ export async function handleAdminAction(
 
     if (!Number.isInteger(requiredLines) || requiredLines < 1 || requiredLines > 12) {
       throw new HttpError(400, "連線數必須為 1 到 12 的整數");
+    }
+    if (!Number.isInteger(maxWinners) || maxWinners < 1 || maxWinners > 50) {
+      throw new HttpError(400, "得獎名額上限必須為 1 到 50 的整數");
     }
     if (sponsors.length !== 5) {
       throw new HttpError(400, "必須填寫剛好 5 組贊助商名稱");
@@ -371,6 +378,7 @@ export async function handleAdminAction(
       .from("lions_bingo_rounds")
       .update({
         required_lines: requiredLines,
+        max_winners: maxWinners,
         sponsors,
         block_staff_cards: blockStaffCards,
         title,
@@ -391,7 +399,7 @@ export async function handleAdminAction(
       actorName: actor.displayName,
       actorRole: actor.role,
       action: "UPDATE_SETTINGS",
-      details: { requiredLines, blockStaffCards, sponsors },
+      details: { requiredLines, maxWinners, blockStaffCards, sponsors },
     });
 
     return { round: reevalRound };
@@ -417,7 +425,7 @@ export async function handleAdminAction(
 
     await supabase
       .from("lions_bingo_rounds")
-      .update({ is_current: false, status: "ended" })
+      .update({ is_current: false, status: "FINISHED" })
       .eq("id", round.id);
 
     const { data: newRound, error } = await supabase
@@ -427,9 +435,12 @@ export async function handleAdminAction(
         title: round.title,
         status: "waiting",
         required_lines: round.required_lines,
+        max_winners: round.max_winners ?? 2,
         sponsors: round.sponsors,
         show_qr: true,
         block_staff_cards: round.block_staff_cards,
+        total_cards: 0,
+        locked_cards: 0,
         is_current: true,
       })
       .select()
@@ -469,6 +480,7 @@ export async function handleAdminAction(
         last_drawn_number: null,
         last_drawn_at: null,
         total_cards: 0,
+        locked_cards: 0,
         listening_count: 0,
         winners_feed: [],
       })
